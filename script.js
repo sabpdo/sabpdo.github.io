@@ -1625,25 +1625,29 @@ function createWalls() {
   floor.castShadow = true; // Floor can now cast shadows too
   room.add(floor);
 
-  // Darker base layer underneath the wooden floor
-  const floorBaseGeometry = new THREE.BoxGeometry(10.5, 0.3, 10.2); // Slightly larger and thinner
+  // Darker base layer underneath the wooden floor. Sized to abut the
+  // floor underside (y = -2.5) and the inner wall faces (x = -5, z = -5)
+  // instead of intersecting them; the front/right overhang is kept.
+  // Spans x [-5, 5.25], y [-2.75, -2.5], z [-5, 5.1].
+  const floorBaseGeometry = new THREE.BoxGeometry(10.25, 0.25, 10.1);
   const floorBaseMaterial = new THREE.MeshLambertMaterial({
     color: 0x251502, // Very dark brown/black base
   });
   const floorBase = new THREE.Mesh(floorBaseGeometry, floorBaseMaterial);
-  floorBase.position.y = -2.6; // Positioned below the wooden floor
+  floorBase.position.set(0.125, -2.625, 0.05); // Below the wooden floor
   floorBase.receiveShadow = true;
   floorBase.castShadow = true;
   room.add(floorBase);
 
   // Removed decorative elements for simpler aesthetic
 
-  // Back wall - made thicker and slightly taller
-  const backWallGeometry = new THREE.BoxGeometry(10.4, 8.4, 0.3);
+  // Back wall. Spans x [-5.3, 5] (owns the corner block, right end flush
+  // with the floor edge), y [-2.75, 5.5] (floor-base underside to trim),
+  // z [-5.3, -5] (inner face flush with the floor edge). The left wall
+  // starts at z = -5, so the two walls abut at the corner with no overlap.
+  const backWallGeometry = new THREE.BoxGeometry(10.3, 8.25, 0.3);
   const backWall = new THREE.Mesh(backWallGeometry, backWallMaterial);
-  backWall.position.z = -5.15; // Adjusted position to account for thickness
-  backWall.position.x = -0.1; // Adjusted position to account for thickness
-  backWall.position.y = 1.5; // Centered between floor bottom (-2.75) and new top (4.5): (-2.75 + 4.5) / 2 = 0.875
+  backWall.position.set(-0.15, 1.375, -5.15);
   backWall.castShadow = true;
   backWall.receiveShadow = true;
   room.add(backWall);
@@ -1669,28 +1673,34 @@ function createWalls() {
   leftWallBottom.receiveShadow = true;
   room.add(leftWallBottom);
 
-  // Left section of wall (to the left of window) - shifted left
-  const leftWallLeftGeometry = new THREE.BoxGeometry(0.3, 3, 2.9); // Height of window, wider to left edge
+  // Back section of wall (behind the window). Fills exactly the window
+  // band y [0.75, 3.3] between the bottom and top pieces (previously
+  // y [0.5, 3.5], overlapping both), z [-5, -2.1].
+  const leftWallLeftGeometry = new THREE.BoxGeometry(0.3, 2.55, 2.9);
   const leftWallLeft = new THREE.Mesh(leftWallLeftGeometry, leftWallMaterial);
   leftWallLeft.position.x = -5.15;
-  leftWallLeft.position.y = 2;
-  leftWallLeft.position.z = -3.55; // Position further left
+  leftWallLeft.position.y = 2.025;
+  leftWallLeft.position.z = -3.55;
   leftWallLeft.castShadow = true;
   leftWallLeft.receiveShadow = true;
   room.add(leftWallLeft);
 
-  // Right section of wall (to the right of window) - smaller since window is shifted left
-  const leftWallRightGeometry = new THREE.BoxGeometry(0.3, 3, 6); // Height of window, narrower to right edge
+  // Front section of wall (in front of the window). Same exact window
+  // band y [0.75, 3.3], z [-1, 5], leaving a clean window opening
+  // z [-2.1, -1] x y [0.75, 3.3] with no overlapping blocks.
+  const leftWallRightGeometry = new THREE.BoxGeometry(0.3, 2.55, 6);
   const leftWallRight = new THREE.Mesh(leftWallRightGeometry, leftWallMaterial);
   leftWallRight.position.x = -5.15;
-  leftWallRight.position.y = 2;
-  leftWallRight.position.z = 2; // Position closer to center
+  leftWallRight.position.y = 2.025;
+  leftWallRight.position.z = 2;
   leftWallRight.castShadow = true;
   leftWallRight.receiveShadow = true;
   room.add(leftWallRight);
 
   // Top border/trim for back wall
-  const backWallTrimGeometry = new THREE.BoxGeometry(10.55, 0.3, 0.6); // Dark brown trim
+  // Back trim spans x [-5.4, 5.1], z [-5.4, -4.8] and owns the corner;
+  // the left trim abuts it at z = -4.8 instead of overlapping it.
+  const backWallTrimGeometry = new THREE.BoxGeometry(10.5, 0.3, 0.6);
 
   const backWallTrimMaterial = new THREE.MeshLambertMaterial({
     color: 0x5d4222,
@@ -1700,14 +1710,14 @@ function createWalls() {
     backWallTrimMaterial
   );
   backWallTrim.position.z = -5.1; // Positioned at the front edge of the wall
-  backWallTrim.position.x = -0.12; // Adjusted position to account for thickness
+  backWallTrim.position.x = -0.15;
   backWallTrim.position.y = 5.65; // Positioned at the top of the wall
   backWallTrim.castShadow = true;
   backWallTrim.receiveShadow = true;
   room.add(backWallTrim);
 
   // Top border/trim for left wall
-  const leftWallTrimGeometry = new THREE.BoxGeometry(0.6, 0.3, 10); // Dark brown trim
+  const leftWallTrimGeometry = new THREE.BoxGeometry(0.6, 0.3, 9.8); // z [-4.8, 5]
   const leftWallTrimMaterial = new THREE.MeshLambertMaterial({
     color: 0x5d4222,
   }); // Simple dark brown color
@@ -1715,8 +1725,7 @@ function createWalls() {
     leftWallTrimGeometry,
     leftWallTrimMaterial
   );
-  leftWallTrim.position.x = -5.1; // Positioned at the front edge of the wall
-  leftWallTrim.position.y = 5.65; // Positioned at the top of the wall
+  leftWallTrim.position.set(-5.1, 5.65, 0.1); // Abuts the back trim at the corner
   leftWallTrim.castShadow = true;
   leftWallTrim.receiveShadow = true;
   room.add(leftWallTrim);
@@ -2042,7 +2051,9 @@ function createWindow() {
   // This function creates the basic window structure and sky pane
 
   // Optional sky-blue pane behind the window opening for a pleasant view
-  const skyPaneGeometry = new THREE.PlaneGeometry(1.2, 3);
+  // Sized to the window opening (z [-2.1, -1] x y [0.75, 3.3]) with a
+  // hair of clearance so it no longer intersects the wall blocks.
+  const skyPaneGeometry = new THREE.PlaneGeometry(1.08, 2.53);
   const skyPaneMaterial = new THREE.MeshLambertMaterial({
     color: 0x87ceeb,
     transparent: true,
@@ -2054,7 +2065,7 @@ function createWindow() {
   skyPane.userData.isRoomShell = true;
   skyPane.renderOrder = 1;
   // Place slightly behind the left wall so it's visible through the opening
-  skyPane.position.set(-5.15, 2, -1.5);
+  skyPane.position.set(-5.28, 2.025, -1.55);
   skyPane.rotation.y = Math.PI / 2;
   room.add(skyPane);
 }
