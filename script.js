@@ -638,7 +638,7 @@ function addDecorativeAssets() {
     const windowAsset = prepareAsset(loadedAssets.windowAsset);
     if (windowAsset) {
       windowAsset.name = "windowAsset";
-      windowAsset.position.set(-7.71, -0.5, 1.5);
+      windowAsset.position.set(-7.58, -0.5, 1.5); // nudged inboard, frame/curtain clear of left wall
       windowAsset.rotation.y = Math.PI;
       windowAsset.scale.set(0.05, 0.05, 0.05);
       room.add(windowAsset);
@@ -1707,7 +1707,7 @@ function createWalls() {
   // Top border/trim for back wall
   // Back trim spans x [-5.4, 5.1], z [-5.4, -4.8] and owns the corner;
   // the left trim abuts it at z = -4.8 instead of overlapping it.
-  const backWallTrimGeometry = new THREE.BoxGeometry(10.5, 0.3, 0.6);
+  const backWallTrimGeometry = new THREE.BoxGeometry(10.4, 0.3, 0.6); // x [-5.4, 5], right end flush with wall
 
   const backWallTrimMaterial = new THREE.MeshLambertMaterial({
     color: 0x5d4222,
@@ -1724,7 +1724,7 @@ function createWalls() {
   room.add(backWallTrim);
 
   // Top border/trim for left wall
-  const leftWallTrimGeometry = new THREE.BoxGeometry(0.6, 0.3, 9.8); // z [-4.8, 5]
+  const leftWallTrimGeometry = new THREE.BoxGeometry(0.6, 0.3, 9.78); // z [-4.78, 5], hair clear of back trim face
   const leftWallTrimMaterial = new THREE.MeshLambertMaterial({
     color: 0x5d4222,
   }); // Simple dark brown color
@@ -1732,7 +1732,7 @@ function createWalls() {
     leftWallTrimGeometry,
     leftWallTrimMaterial
   );
-  leftWallTrim.position.set(-5.1, 5.65, 0.1); // Abuts the back trim at the corner
+  leftWallTrim.position.set(-5.1, 5.65, 0.11); // Abuts the back trim at the corner, no coplanar face
   leftWallTrim.castShadow = true;
   leftWallTrim.receiveShadow = true;
   room.add(leftWallTrim);
@@ -2092,7 +2092,7 @@ function createSunlightBeams() {
 
   // Create streamlined beams - fewer, more focused
   const numBeams = 4; // Fewer beams for more natural look
-  const beamLength = 2.5; // Shorter beams for more natural look
+  const beamLength = 1.9; // Shorter beams, ends stay inside the room
   const beamWidth = 0.03; // Much thinner for subtle effect
   const beamHeight = 0.05; // Shorter for more natural appearance
 
@@ -2125,7 +2125,7 @@ function createSunlightBeams() {
     const yOffset = (Math.random() - 0.5) * windowHeight * 0.4; // Focus on upper portion of window
 
     beam.position.set(
-      windowX + 1, // Much further in front of the window for dramatic streaming effect
+      windowX + 1.35, // Inside the room, clear of the left wall
       windowY + yOffset,
       windowZ + xOffset + 0.25
     );
