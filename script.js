@@ -33,7 +33,22 @@ let loadedAssets = {};
 
 // Desktop hover state for 3D menu items
 let hoveredMenuMesh = null;
-const MENU_HOVER_SCALE_DESKTOP = 1.1;
+const MENU_HOVER_SCALE_DESKTOP = 1.08;
+// Clickable room objects: object name -> section + label + camera preset
+const ROOM_HOTSPOTS = {
+  bed:    { section: "about",      label: "about me",        angleY: 0.55, angleX: 0.35, distance: 10.5 },
+  laptop: { section: "projects",   label: "projects",        angleY: 0.15, angleX: 0.32, distance: 9.5 },
+  desk:   { section: "experience", label: "work experience", angleY: 0.2,  angleX: 0.38, distance: 10.5 },
+  chair:  { section: "experience", label: "work experience", angleY: 0.2,  angleX: 0.38, distance: 10.5 },
+  books:  { section: "education",  label: "education",       angleY: 0.15, angleX: 0.3,  distance: 9.5 },
+  cake:   { url: "https://www.instagram.com/3405eats/", label: "@3405eats", angleY: 0.75, angleX: 0.35, distance: 10.5 },
+};
+let roomHotspotProxies = [];
+let hoveredHotspot = null;
+let hotspotOutline = null;
+let hotspotLabelEl = null;
+let mouseDownX = 0, mouseDownY = 0, mouseDownTime = 0;
+let animateFrame = 0;
 
 // 3D Menu system for mobile
 let mobile3DMenu = null;
@@ -407,6 +422,7 @@ function updateRoomWithNewAssets() {
 
   // Only add assets that aren't already in the room
   addMissingAssetsToRoom();
+  ensureRoomHotspots();
 
   // Update the mirror room to include new assets
   updateMirrorRoom();
@@ -716,6 +732,9 @@ function addMouseControls() {
     isMouseDown = true;
     mouseX = event.clientX;
     mouseY = event.clientY;
+    mouseDownX = event.clientX;
+    mouseDownY = event.clientY;
+    mouseDownTime = performance.now();
     canvas.style.cursor = "grabbing";
   });
 
@@ -724,56 +743,22 @@ function addMouseControls() {
     isMouseDown = false;
     canvas.style.cursor = "grab";
 
-    // Handle 3D menu clicks (both mobile and desktop)
-    if (mobileMenuGroup && mobileMenuGroup.visible) {
-      const mouse = new THREE.Vector2();
-      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(mouse, camera);
-
-      const intersects = raycaster.intersectObjects(mobileMenuButtons, true);
-      if (intersects.length > 0) {
-        handle3DMenuClick(intersects[0].object);
-      }
+    // A click is a press that barely moved; a drag that ends over a
+    // menu item or object must not open a section.
+    const moved = Math.hypot(event.clientX - mouseDownX, event.clientY - mouseDownY);
+    if (moved < 6 && performance.now() - mouseDownTime < 1000) {
+      handleRoomClick(event.clientX, event.clientY);
     }
   });
 
   // Mouse move event
   canvas.addEventListener("mousemove", (event) => {
-    // Desktop-only hover scale for 3D menu items
-    if (
-      !isMobileScreen() &&
-      mobileMenuGroup &&
-      mobileMenuGroup.visible &&
-      mobileMenuButtons.length > 0
-    ) {
-      const mouse = new THREE.Vector2();
-      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-
-      const raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(mobileMenuButtons, true);
-
-      if (intersects.length > 0) {
-        const targetMesh = intersects[0].object;
-        if (hoveredMenuMesh && hoveredMenuMesh !== targetMesh) {
-          hoveredMenuMesh.scale.set(1, 1, 1);
-        }
-        hoveredMenuMesh = targetMesh;
-        hoveredMenuMesh.scale.set(
-          MENU_HOVER_SCALE_DESKTOP,
-          MENU_HOVER_SCALE_DESKTOP,
-          MENU_HOVER_SCALE_DESKTOP
-        );
-        canvas.style.cursor = "pointer";
-      } else if (hoveredMenuMesh) {
-        hoveredMenuMesh.scale.set(1, 1, 1);
-        hoveredMenuMesh = null;
-        canvas.style.cursor = "grab";
-      }
+    // Desktop hover: menu text (smooth scale in animate) and room objects
+    if (!isMobileScreen() && !isMouseDown) {
+      const hit = pickRoomTarget(event.clientX, event.clientY);
+      hoveredMenuMesh = hit && hit.kind === "menu" ? hit.object : null;
+      setHoveredHotspot(hit && hit.kind === "hotspot" ? hit.object : null, event.clientX, event.clientY);
+      canvas.style.cursor = hit ? "pointer" : "grab";
     }
 
     if (isMouseDown) {
@@ -802,12 +787,8 @@ function addMouseControls() {
   canvas.addEventListener("mouseleave", () => {
     isMouseDown = false;
     canvas.style.cursor = "grab";
-
-    // Reset hover scale on leave
-    if (hoveredMenuMesh) {
-      hoveredMenuMesh.scale.set(1, 1, 1);
-      hoveredMenuMesh = null;
-    }
+    hoveredMenuMesh = null;
+    setHoveredHotspot(null);
   });
 
   // Mouse wheel event for zooming
@@ -937,23 +918,10 @@ function addMouseControls() {
           initialDistance = 0;
           initialCameraDistance = 0;
 
-          // Handle 3D menu clicks on mobile
-          if (mobileMenuGroup && mobileMenuGroup.visible) {
-            const touch = event.changedTouches[0];
-            const mouse = new THREE.Vector2();
-            mouse.x = (touch.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(touch.clientY / window.innerHeight) * 2 + 1;
-
-            const raycaster = new THREE.Raycaster();
-            raycaster.setFromCamera(mouse, camera);
-
-            const intersects = raycaster.intersectObjects(
-              mobileMenuButtons,
-              true
-            );
-            if (intersects.length > 0) {
-              handle3DMenuClick(intersects[0].object);
-            }
+          // Tap (not a swipe) opens menu items and room objects
+          const touch = event.changedTouches[0];
+          if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) < 12) {
+            handleRoomClick(touch.clientX, touch.clientY);
           }
         } else if (event.touches.length === 1) {
           // Transition from two fingers to one finger
@@ -1171,6 +1139,9 @@ function createMenuTextOverlays(menuItems) {
     // Create texture from canvas
     const texture = new THREE.CanvasTexture(canvas);
     texture.needsUpdate = true;
+    texture.anisotropy = renderer ? renderer.capabilities.getMaxAnisotropy() : 1;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
 
     // Create plane geometry for text - precise click alignment with mobile adjustments
     const geometryMultiplier = isMobile ? 1.2 : 1.0; // Larger click areas on mobile
@@ -1203,24 +1174,29 @@ function createMenuTextOverlays(menuItems) {
     );
     textMeshFront.rotation.y = 0; // Face forward (fixed direction)
 
-    // Add both to the menu group
+    // Fixed draw order so overlapping transparent text planes never
+    // re-sort and flicker against each other while switching hover.
+    textMeshFront.renderOrder = 20 + index;
+    textMeshFront.userData = { type: item.isTitle ? "title" : "menuText", sectionId: item.name, index: index };
     mobileMenuGroup.add(textMeshFront);
 
-    // Make clickable only if it's not the title
     if (!item.isTitle) {
-      textMeshFront.userData = {
+      // The visual planes are 1.2 tall on 0.75 spacing, so they overlap;
+      // raycasting them made hover jump between neighbours. Click/hover
+      // uses a separate invisible hit plane that fits the spacing.
+      const hitMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.4 * geometryMultiplier, 0.72),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.position.set(item.position.x, item.position.y, item.position.z);
+      hitMesh.userData = {
         type: "menuButton",
         sectionId: item.name,
         index: index,
+        visual: textMeshFront,
       };
-      mobileMenuButtons.push(textMeshFront);
-    } else {
-      // Title is not clickable
-      textMeshFront.userData = {
-        type: "title",
-        sectionId: "title",
-        index: index,
-      };
+      mobileMenuGroup.add(hitMesh);
+      mobileMenuButtons.push(hitMesh);
     }
   });
 }
@@ -1265,29 +1241,134 @@ function toggleMobile3DMenu() {
 
 // Handle 3D menu button clicks
 function handle3DMenuClick(intersected) {
-  if (
-    !intersected ||
-    !intersected.userData ||
-    intersected.userData.type !== "menuButton"
-  ) {
-    return;
+  if (!intersected || !intersected.userData || intersected.userData.type !== "menuButton") return;
+  showContentSection(intersected.userData.sectionId);
+}
+
+// Raycast menu hit planes first, then room-object proxies.
+// Among overlapping object proxies the smallest (most specific) wins,
+// so the laptop beats the desk/books boxes around it.
+function pickRoomTarget(clientX, clientY) {
+  if (!camera) return null;
+  const mouse = new THREE.Vector2(
+    (clientX / window.innerWidth) * 2 - 1,
+    -(clientY / window.innerHeight) * 2 + 1
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(mouse, camera);
+  if (mobileMenuGroup && mobileMenuGroup.visible && mobileMenuButtons.length) {
+    const menuHits = raycaster.intersectObjects(mobileMenuButtons, false);
+    if (menuHits.length) return { kind: "menu", object: menuHits[0].object };
   }
+  if (roomHotspotProxies.length) {
+    const hits = raycaster.intersectObjects(roomHotspotProxies, false);
+    if (hits.length) {
+      hits.sort((a, b) => a.object.userData.volume - b.object.userData.volume);
+      return { kind: "hotspot", object: hits[0].object };
+    }
+  }
+  return null;
+}
 
-  const sectionId = intersected.userData.sectionId;
-  console.log("3D Menu button clicked:", sectionId);
+function handleRoomClick(clientX, clientY) {
+  const hit = pickRoomTarget(clientX, clientY);
+  if (!hit) return;
+  if (hit.kind === "menu") {
+    handle3DMenuClick(hit.object);
+  } else {
+    const cfg = hit.object.userData.hotspot;
+    if (cfg.url) {
+      window.open(cfg.url, "_blank", "noopener");
+      return;
+    }
+    targetCameraAngleY = cfg.angleY;
+    targetCameraAngleX = cfg.angleX;
+    targetCameraDistance = cfg.distance;
+    showContentSection(cfg.section);
+  }
+}
 
-  // Hide the 3D menu
-  toggleMobile3DMenu();
+// Invisible bounding-box proxies for clickable room objects; assets load
+// progressively, so this is retried until every named object exists.
+function ensureRoomHotspots() {
+  if (!room || typeof THREE === "undefined") return;
+  Object.keys(ROOM_HOTSPOTS).forEach((name) => {
+    if (roomHotspotProxies.some((proxy) => proxy.userData.objectName === name)) return;
+    const obj = room.getObjectByName(name);
+    if (!obj) return;
+    obj.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return;
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    // Slightly inset so neighbouring proxies overlap less
+    size.multiplyScalar(0.92);
+    const proxy = new THREE.Mesh(
+      new THREE.BoxGeometry(size.x, size.y, size.z),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    proxy.position.copy(center);
+    // Clone materials so glow pulse does not leak into the mirror copy
+    obj.traverse((child) => {
+      if (child.isMesh && child.material && !child.userData.glowCloned) {
+        child.material = Array.isArray(child.material)
+          ? child.material.map((m) => m.clone())
+          : child.material.clone();
+        child.userData.glowCloned = true;
+      }
+    });
+    proxy.userData = {
+      type: "roomHotspot",
+      objectName: name,
+      hotspot: ROOM_HOTSPOTS[name],
+      target: obj,
+      volume: size.x * size.y * size.z,
+      glowMaterials: [],
+    };
+    obj.traverse((child) => {
+      if (child.isMesh && child.material) {
+        (Array.isArray(child.material) ? child.material : [child.material]).forEach((mat) => {
+          if (mat.emissive) proxy.userData.glowMaterials.push(mat);
+        });
+      }
+    });
+    room.add(proxy);
+    roomHotspotProxies.push(proxy);
+  });
+}
 
-  // Show the content section
-  showContentSection(sectionId);
-
-  // Add visual feedback - scale text slightly
-  const originalScale = intersected.scale.clone();
-  intersected.scale.multiplyScalar(1.1); // Slightly larger
-  setTimeout(() => {
-    intersected.scale.copy(originalScale);
-  }, 200);
+function setHoveredHotspot(proxy, clientX, clientY) {
+  if (hoveredHotspot !== proxy) {
+    hoveredHotspot = proxy;
+    if (hotspotOutline) {
+      scene.remove(hotspotOutline);
+      hotspotOutline.geometry.dispose();
+      hotspotOutline = null;
+    }
+    if (proxy) {
+      hotspotOutline = new THREE.BoxHelper(proxy.userData.target, 0xe6bcc4);
+      hotspotOutline.material.depthTest = false;
+      hotspotOutline.renderOrder = 30;
+      scene.add(hotspotOutline);
+    }
+  }
+  if (!hotspotLabelEl) {
+    hotspotLabelEl = document.createElement("div");
+    hotspotLabelEl.id = "room-object-label";
+    hotspotLabelEl.style.cssText =
+      "position:fixed;pointer-events:none;z-index:9999;padding:4px 10px;border-radius:999px;" +
+      "background:rgba(46,32,25,0.85);color:#fff;font:600 13px system-ui,sans-serif;" +
+      "transform:translate(-50%,-160%);opacity:0;transition:opacity 0.15s ease;white-space:nowrap;";
+    document.body.appendChild(hotspotLabelEl);
+  }
+  if (proxy && clientX !== undefined) {
+    hotspotLabelEl.textContent = proxy.userData.hotspot.label;
+    hotspotLabelEl.style.left = clientX + "px";
+    hotspotLabelEl.style.top = clientY + "px";
+    hotspotLabelEl.style.opacity = "1";
+  } else if (!proxy) {
+    hotspotLabelEl.style.opacity = "0";
+  }
 }
 
 // Add mobile menu toggle button
@@ -2192,6 +2273,27 @@ function animate() {
   if (mobileMenuGroup) {
     mobileMenuGroup.visible = true;
   }
+
+  // Smooth menu hover scale (instant 1 <-> 1.1 swaps read as glitching
+  // when moving between neighbouring text items)
+  mobileMenuButtons.forEach((button) => {
+    const visual = button.userData.visual;
+    if (!visual) return;
+    const target = button === hoveredMenuMesh ? MENU_HOVER_SCALE_DESKTOP : 1;
+    const next = visual.scale.x + (target - visual.scale.x) * 0.18;
+    visual.scale.set(next, next, next);
+  });
+
+  if (++animateFrame % 30 === 0) ensureRoomHotspots();
+
+  // Clickable objects glow: gentle idle pulse, stronger on hover
+  const glowPulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.003);
+  roomHotspotProxies.forEach((proxy) => {
+    const strength = proxy === hoveredHotspot ? 0.32 + 0.18 * glowPulse : 0.05 + 0.05 * glowPulse;
+    proxy.userData.glowMaterials.forEach((mat) => {
+      mat.emissive.setRGB(strength, strength * 0.55, strength * 0.7);
+    });
+  });
 
   if (renderer && scene && camera) {
     renderer.render(scene, camera);
