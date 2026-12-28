@@ -41,7 +41,7 @@ const ROOM_HOTSPOTS = {
   desk:   { section: "experience", label: "work experience", angleY: 0.2,  angleX: 0.38, distance: 10.5 },
   chair:  { section: "experience", label: "work experience", angleY: 0.2,  angleX: 0.38, distance: 10.5 },
   books:  { section: "education",  label: "education",       angleY: 0.15, angleX: 0.3,  distance: 9.5 },
-  cake:   { url: "https://www.instagram.com/3405eats/", label: "@3405eats", angleY: 0.75, angleX: 0.35, distance: 10.5 },
+  cake:   { url: "https://www.instagram.com/3405eats/", label: "my eats/baking", angleY: 0.75, angleX: 0.35, distance: 10.5 },
 };
 let roomHotspotProxies = [];
 let hoveredHotspot = null;
@@ -140,7 +140,7 @@ function init3D() {
 
   // Scene
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xffffff); // White background
+  scene.background = new THREE.Color(0xfdf3e7); // warm daylight backdrop
 
   // Camera
   camera = new THREE.PerspectiveCamera(
@@ -180,11 +180,17 @@ function init3D() {
   setupBloomEffect();
 
   // Lighting
-  const ambientLight = new THREE.AmbientLight(0xffe8cc, 0.4);
+  // Daylight rig: soft sky fill + warm sun raking in through the
+  // left window + a gentle bounce so shadow sides stay readable.
+  const hemiLight = new THREE.HemisphereLight(0xfff4e0, 0xd8b49a, 0.55);
+  scene.add(hemiLight);
+  const ambientLight = new THREE.AmbientLight(0xffe8cc, 0.25);
   scene.add(ambientLight);
 
-  const directionalLight = new THREE.DirectionalLight(0xffe6cc, 1.0);
-  directionalLight.position.set(5, 5, 5);
+  const directionalLight = new THREE.DirectionalLight(0xffdfae, 1.15);
+  directionalLight.position.set(-9, 7, -1.5); // outside the window
+  directionalLight.target.position.set(1.5, -2, -0.5);
+  scene.add(directionalLight.target);
   directionalLight.castShadow = true;
   directionalLight.shadow.mapSize.width = 2048;
   directionalLight.shadow.mapSize.height = 2048;
@@ -559,6 +565,7 @@ function addMissingAssetsToRoom() {
     console.log("Added second table to room");
   }
 
+  
   // Create shelves above the desk
   createShelves();
 
@@ -962,6 +969,7 @@ function createBasicRoom() {
   // Additional decorations (these don't require assets)
   createWindow();
   createSunlightBeams();
+  createRoomDecor();
 
   // Create room reflection underneath the floor
   createMirrorReflection();
@@ -1341,15 +1349,45 @@ function setHoveredHotspot(proxy, clientX, clientY) {
   if (hoveredHotspot !== proxy) {
     hoveredHotspot = proxy;
     if (hotspotOutline) {
-      scene.remove(hotspotOutline);
-      hotspotOutline.geometry.dispose();
+      // Outline shells are children of the object's own meshes
+      hotspotOutline.forEach((shell) => {
+        if (shell.parent) shell.parent.remove(shell);
+        shell.material.dispose();
+      });
       hotspotOutline = null;
     }
     if (proxy) {
-      hotspotOutline = new THREE.BoxHelper(proxy.userData.target, 0xe6bcc4);
-      hotspotOutline.material.depthTest = false;
-      hotspotOutline.renderOrder = 30;
-      scene.add(hotspotOutline);
+      // Inverted-hull outline per mesh: a slightly scaled BackSide copy
+      // of each mesh's own geometry, so the highlight hugs the object's
+      // actual shape (cake, books, laptop) instead of a bounding box.
+      hotspotOutline = [];
+      const meshes = [];
+      proxy.userData.target.traverse((child) => {
+        if (child.isMesh && child.geometry && !(child.userData && child.userData.isGlowMesh))
+          meshes.push(child);
+      });
+      meshes.forEach((mesh) => {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        const center = mesh.geometry.boundingBox.getCenter(new THREE.Vector3());
+        const shell = new THREE.Mesh(
+          mesh.geometry,
+          new THREE.MeshBasicMaterial({
+            color: 0xe88ca0,
+            side: THREE.BackSide,
+            transparent: true,
+            opacity: 0.85,
+            depthWrite: false,
+          })
+        );
+        const k = 1.045;
+        shell.scale.set(k, k, k);
+        // Scale about the geometry centre, not the mesh origin
+        shell.position.copy(center).multiplyScalar(1 - k);
+        shell.renderOrder = 29;
+        shell.userData.isOutlineShell = true;
+        mesh.add(shell);
+        hotspotOutline.push(shell);
+      });
     }
   }
   if (!hotspotLabelEl) {
@@ -1601,6 +1639,193 @@ function addAssetToMirror(asset) {
   console.log(
     `Added ${asset.name} to mirror at position (${mirroredAsset.position.x}, ${mirroredAsset.position.y}, ${mirroredAsset.position.z})`
   );
+}
+
+// Procedural decor that makes the room feel lived-in and sunlit:
+// layered rug, framed posters, photo strip, string lights, plants,
+// a window light patch and dust motes. Everything is plain geometry
+// with canvas textures, added before the mirror clone so it reflects.
+function makePosterTexture(draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256; canvas.height = 320;
+  draw(canvas.getContext("2d"), 256, 320);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function createRoomDecor() {
+  const decor = new THREE.Group();
+  decor.name = "roomDecor";
+  const lam = (color) => new THREE.MeshLambertMaterial({ color });
+
+  // Layered oval rug in the middle of the floor (floor top is y=-2)
+  const rugLayers = [
+    [2.6, 0xf3e3d3], [2.25, 0xe8c8c8], [1.85, 0xf7ecdd], [1.4, 0xcdd8c0],
+  ];
+  rugLayers.forEach(([r, color], i) => {
+    const rug = new THREE.Mesh(new THREE.CircleGeometry(r, 48), lam(color));
+    rug.rotation.x = -Math.PI / 2;
+    rug.scale.set(1.25, 0.85, 1);
+    rug.position.set(0.2, -1.99 + i * 0.008, 0.7);
+    rug.receiveShadow = true;
+    decor.add(rug);
+  });
+
+  // Warm patch of window light spilling across the floor
+  const patch = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 2.6),
+    new THREE.MeshBasicMaterial({ color: 0xffe9bb, transparent: true, opacity: 0.16, depthWrite: false })
+  );
+  patch.rotation.x = -Math.PI / 2;
+  patch.rotation.z = 0.5;
+  patch.position.set(-2.2, -1.955, -0.9);
+  patch.renderOrder = 2;
+  patch.userData.noMirror = true;
+  decor.add(patch);
+
+  // Framed posters on the back wall (inner face z=-5)
+  const posterDraws = [
+    (c, w, h) => { // sun over hills
+      c.fillStyle = "#f7e8d5"; c.fillRect(0, 0, w, h);
+      c.fillStyle = "#e8a87c"; c.beginPath(); c.arc(w/2, h*0.42, 52, 0, 7); c.fill();
+      c.fillStyle = "#a8b89a"; c.beginPath(); c.moveTo(0, h); c.quadraticCurveTo(w*0.4, h*0.55, w, h*0.8); c.lineTo(w, h); c.fill();
+      c.fillStyle = "#7d9170"; c.beginPath(); c.moveTo(0, h); c.quadraticCurveTo(w*0.7, h*0.7, w, h); c.fill();
+    },
+    (c, w, h) => { // arch + stripes, photo-print feel
+      c.fillStyle = "#f3e3d3"; c.fillRect(0, 0, w, h);
+      c.fillStyle = "#c97b63"; c.beginPath(); c.arc(w/2, h*0.45, 70, Math.PI, 0); c.rect(w/2-70, h*0.45, 140, h*0.4); c.fill();
+      c.fillStyle = "#e8c8c8"; c.fillRect(0, h*0.82, w, 10); c.fillRect(0, h*0.9, w, 10);
+    },
+    (c, w, h) => { // sea + sky bands
+      const bands = ["#bcd6e8", "#8fb8d8", "#5f93b8", "#f3e3d3"];
+      bands.forEach((b, i) => { c.fillStyle = b; c.fillRect(0, h*i/4, w, h/4); });
+      c.fillStyle = "#fff6e8"; c.beginPath(); c.arc(w*0.72, h*0.18, 30, 0, 7); c.fill();
+    },
+  ];
+  const posterSpots = [
+    { x: -3.7, y: 3.3, w: 1.35, h: 1.7, tilt: -0.02 },
+    { x: -2.05, y: 3.65, w: 1.05, h: 1.3, tilt: 0.015 },
+    { x: -0.75, y: 3.25, w: 1.2, h: 1.5, tilt: -0.01 },
+  ];
+  posterSpots.forEach((spot, i) => {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(spot.w + 0.09, spot.h + 0.09, 0.05), lam(0x8a5a3b));
+    frame.position.set(spot.x, spot.y, -4.96);
+    frame.rotation.z = spot.tilt;
+    decor.add(frame);
+    const art = new THREE.Mesh(
+      new THREE.PlaneGeometry(spot.w, spot.h),
+      new THREE.MeshLambertMaterial({ map: makePosterTexture(posterDraws[i]) })
+    );
+    art.position.set(spot.x, spot.y, -4.93);
+    art.rotation.z = spot.tilt;
+    decor.add(art);
+  });
+
+  // Photo strip pinned on the left wall (inner face x=-5), clear of window
+  for (let i = 0; i < 4; i++) {
+    const print = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 0.78),
+      new THREE.MeshLambertMaterial({ map: makePosterTexture(posterDraws[i % 3]) })
+    );
+    print.rotation.y = Math.PI / 2;
+    print.rotation.z = (i % 2 ? 1 : -1) * 0.03;
+    print.position.set(-4.96, 2.9 - (i % 2) * 0.95, 1.6 + Math.floor(i / 2) * 0.85);
+    decor.add(print);
+    const backing = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.86), lam(0xffffff));
+    backing.rotation.y = Math.PI / 2;
+    backing.position.set(-4.975, print.position.y, print.position.z);
+    decor.add(backing);
+  }
+
+  // String lights sagging along the back wall: cord + warm bulbs
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  const cordMat = new THREE.LineBasicMaterial({ color: 0x8a6a4f });
+  const spans = [[-4.7, -1.6], [-1.6, 1.5], [1.5, 4.7]];
+  spans.forEach(([x0, x1]) => {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      pts.push(new THREE.Vector3(
+        x0 + (x1 - x0) * t,
+        5.05 - Math.sin(t * Math.PI) * 0.35,
+        -4.88
+      ));
+    }
+    decor.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), cordMat));
+    for (let i = 1; i < 8; i++) {
+      const p = pts[Math.floor((i / 8) * 24)];
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), bulbMat);
+      bulb.position.set(p.x, p.y - 0.09, p.z);
+      decor.add(bulb);
+      const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 6), lam(0x8a6a4f));
+      drop.position.set(p.x, p.y - 0.03, p.z);
+      decor.add(drop);
+    }
+  });
+
+  // Floor plants: terracotta pot + layered leaf cones/spheres
+  function floorPlant(x, z, scale) {
+    const g = new THREE.Group();
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.55, 14), lam(0xc97b63));
+    pot.position.y = 0.28; pot.castShadow = true; g.add(pot);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.1, 14), lam(0xb96a52));
+    rim.position.y = 0.56; g.add(rim);
+    const greens = [0x5f8f5a, 0x74a56b, 0x4c7a4a];
+    for (let i = 0; i < 9; i++) {
+      const leaf = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 1.15, 7),
+        lam(greens[i % 3])
+      );
+      const a = (i / 9) * Math.PI * 2;
+      leaf.position.set(Math.cos(a) * 0.2, 1.05, Math.sin(a) * 0.2);
+      leaf.rotation.set(Math.sin(a) * 0.45, 0, Math.cos(a) * 0.45);
+      leaf.castShadow = true;
+      g.add(leaf);
+    }
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), lam(0x6b9a62));
+    crown.position.y = 1.35; crown.scale.y = 1.3; crown.castShadow = true; g.add(crown);
+    g.position.set(x, -2, z);
+    g.scale.setScalar(scale);
+    decor.add(g);
+  }
+  floorPlant(-4.35, 0.9, 1.15);   // by the window light
+  floorPlant(4.45, -4.35, 0.95);  // back-right corner
+  floorPlant(4.55, 2.6, 0.8);     // front-right, frames the view
+
+  // Cushions + a small stack of books on the rug
+  [[-0.9, 1.5, 0xe8c8c8, 0.4], [1.15, 1.9, 0xcdd8c0, -0.3]].forEach(([x, z, color, rot]) => {
+    const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.85), lam(color));
+    cushion.position.set(x, -1.86, z);
+    cushion.rotation.y = rot;
+    cushion.castShadow = true; cushion.receiveShadow = true;
+    decor.add(cushion);
+  });
+  [0xc97b63, 0x8fb8d8, 0xe8c8c8].forEach((color, i) => {
+    const book = new THREE.Mesh(new THREE.BoxGeometry(0.55 - i * 0.06, 0.09, 0.42 - i * 0.04), lam(color));
+    book.position.set(0.15, -1.92 + i * 0.095, 1.75);
+    book.rotation.y = i * 0.35;
+    book.castShadow = true;
+    decor.add(book);
+  });
+
+  // Dust motes drifting in the window light
+  const moteCount = 90;
+  const motePos = new Float32Array(moteCount * 3);
+  for (let i = 0; i < moteCount; i++) {
+    motePos[i * 3] = -4.6 + Math.random() * 3.4;
+    motePos[i * 3 + 1] = -1.6 + Math.random() * 4.4;
+    motePos[i * 3 + 2] = -2.4 + Math.random() * 2.4;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
+    color: 0xffe9bb, size: 0.035, transparent: true, opacity: 0.55, depthWrite: false,
+  }));
+  motes.userData.noMirror = true;
+  decor.add(motes);
+
+  room.add(decor);
 }
 
 // Create shelves above the desk
