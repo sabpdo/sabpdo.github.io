@@ -147,6 +147,9 @@ function init3D() {
 
   // Renderer
   renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  // Cap pixel ratio: full retina/mobile DPR renders several times the
+  // pixels for little visible gain and is the main source of lag.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   // Ensure correct color space and brighter, filmic tonemapping
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -779,6 +782,9 @@ function addMouseControls() {
 
       // Update camera angles (inverted for natural grabbing feel)
       targetCameraAngleY -= deltaX * 0.01;
+      // Keep the camera in front of the room: unclamped, a long drag
+      // orbits behind the back wall and the menu/room are lost.
+      targetCameraAngleY = Math.max(-0.5, Math.min(1.3, targetCameraAngleY));
       targetCameraAngleX += deltaY * 0.01;
 
       // Limit vertical angle to prevent going below 90 degrees with ground
@@ -887,6 +893,7 @@ function addMouseControls() {
 
           // Update camera angles (inverted for natural touch feel)
           targetCameraAngleY -= deltaX * 0.01;
+          targetCameraAngleY = Math.max(-0.5, Math.min(1.3, targetCameraAngleY));
           targetCameraAngleX += deltaY * 0.01;
 
           // Limit vertical angle to prevent going below 90 degrees with ground
