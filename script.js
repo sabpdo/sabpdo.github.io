@@ -10,7 +10,7 @@ let targetRotationX = 0,
 let rotationX = 0,
   rotationY = 0;
 let cameraDistance = 5;
-let targetCameraDistance = 5;
+let targetCameraDistance = 13; // reset to full-room view
 let cameraAngleX = 0;
 let cameraAngleY = 0;
 let targetCameraAngleX = 0;
@@ -818,7 +818,7 @@ function addMouseControls() {
     const zoomSpeed = 0.5;
     if (event.deltaY < 0) {
       // Zoom in
-      targetCameraDistance = Math.max(2, targetCameraDistance - zoomSpeed);
+      targetCameraDistance = Math.max(6.5, targetCameraDistance - zoomSpeed);
     } else {
       // Zoom out
       targetCameraDistance = Math.min(15, targetCameraDistance + zoomSpeed);
@@ -832,7 +832,7 @@ function addMouseControls() {
       case "+":
       case "=":
         // Zoom in
-        targetCameraDistance = Math.max(2, targetCameraDistance - zoomSpeed);
+        targetCameraDistance = Math.max(6.5, targetCameraDistance - zoomSpeed);
         break;
       case "-":
         // Zoom out
@@ -840,7 +840,7 @@ function addMouseControls() {
         break;
       case "0":
         // Reset zoom
-        targetCameraDistance = 5;
+        targetCameraDistance = 13; // reset to full-room view
         break;
     }
   });
@@ -916,7 +916,7 @@ function addMouseControls() {
           if (initialDistance > 0) {
             const scale = currentDistance / initialDistance;
             targetCameraDistance = Math.max(
-              2,
+              6.5,
               Math.min(15, initialCameraDistance / scale)
             );
           }
@@ -1404,11 +1404,11 @@ function isRoomShellNode(node, root) {
   return false;
 }
 
-function makeReflectionMaterial(material, opacity, darken) {
+function makeReflectionMaterial(material, opacity, darken, depthWrite) {
   const reflectionMaterial = material.clone();
   reflectionMaterial.transparent = true;
   reflectionMaterial.opacity = opacity;
-  reflectionMaterial.depthWrite = false; // ghostly layers, no hard occlusion
+  reflectionMaterial.depthWrite = !!depthWrite;
   reflectionMaterial.depthTest = true; // still hidden behind the real floor
   reflectionMaterial.clippingPlanes = [getMirrorClippingPlane()];
   if (reflectionMaterial.color) {
@@ -1424,16 +1424,16 @@ function makeReflectionMaterial(material, opacity, darken) {
 // Style one mirrored mesh: no shadows, explicit draw order (shell first,
 // furniture/menu after so big wall planes never paint over furniture),
 // clipped below the floor.
-function applyMirrorStyle(child, opacity, renderOrder, darken) {
+function applyMirrorStyle(child, opacity, renderOrder, darken, depthWrite) {
   child.castShadow = false;
   child.receiveShadow = false;
   child.renderOrder = renderOrder;
   if (child.material) {
     child.material = Array.isArray(child.material)
       ? child.material.map((material) =>
-          makeReflectionMaterial(material, opacity, darken)
+          makeReflectionMaterial(material, opacity, darken, depthWrite)
         )
-      : makeReflectionMaterial(child.material, opacity, darken);
+      : makeReflectionMaterial(child.material, opacity, darken, depthWrite);
   }
 }
 
@@ -1455,21 +1455,24 @@ function createMirrorReflection() {
   // default transparent sorting did. Everything is clipped below the floor.
   mirroredRoom.visible = true;
   mirroredRoom.traverse((child) => {
-    // Skip glow meshes - they shouldn't appear in the reflection
-    if (child.userData && child.userData.isGlowMesh) {
+    // Skip glow meshes and light effects (beams/sky) in the reflection:
+    // reflected beam streaks read as overlapping translucent slabs
+    let node = child;
+    let noMirror = false;
+    while (node && node !== mirroredRoom) {
+      if (node.userData && (node.userData.isGlowMesh || node.userData.noMirror))
+        noMirror = true;
+      node = node.parent;
+    }
+    if (noMirror) {
       child.visible = false;
       return;
     }
     if (!child.isMesh) return;
     if (isRoomShellNode(child, mirroredRoom)) {
-      // Sunlight beams stay barely-there streaks, other shell is a faint wash
-      let node = child;
-      let isBeam = false;
-      while (node && node !== mirroredRoom) {
-        if (node.name === "sunlightBeams") isBeam = true;
-        node = node.parent;
-      }
-      applyMirrorStyle(child, isBeam ? 0.08 : 0.2, 2, 0.65);
+      // Shell writes depth: reflected walls occlude each other properly
+      // instead of stacking see-through over the reflected furniture
+      applyMirrorStyle(child, 0.2, 2, 0.65, true);
     } else {
       applyMirrorStyle(child, 0.32, 3, 0.5);
     }
@@ -1613,7 +1616,7 @@ function createWalls() {
   const trimMaterial = new THREE.MeshLambertMaterial({ color: 0xff91a4 });
 
   // Floor - made thicker with box geometry
-  const floorGeometry = new THREE.BoxGeometry(10, 0.5, 10); // Added thickness of 0.5 units
+  const floorGeometry = new THREE.BoxGeometry(9.99, 0.5, 9.99); // x/z [-4.99, 5]: hair clear of wall faces
   const woodTexture = createWoodPlanksTexture({
     planks: 8,
     baseColor: "#c48a5a", // brighter, warmer base
@@ -1627,7 +1630,7 @@ function createWalls() {
   });
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);
   // No rotation needed for box geometry - it's already oriented correctly
-  floor.position.y = -2.25; // Adjusted position to account for thickness
+  floor.position.set(0.005, -2.25, 0.005);
   floor.receiveShadow = true;
   floor.castShadow = true; // Floor can now cast shadows too
   room.add(floor);
@@ -1636,12 +1639,12 @@ function createWalls() {
   // floor underside (y = -2.5) and the inner wall faces (x = -5, z = -5)
   // instead of intersecting them; the front/right overhang is kept.
   // Spans x [-5, 5.25], y [-2.75, -2.5], z [-5, 5.1].
-  const floorBaseGeometry = new THREE.BoxGeometry(10.25, 0.25, 10.1);
+  const floorBaseGeometry = new THREE.BoxGeometry(10.24, 0.24, 10.09); // top y=-2.51, hair under floor
   const floorBaseMaterial = new THREE.MeshLambertMaterial({
     color: 0x251502, // Very dark brown/black base
   });
   const floorBase = new THREE.Mesh(floorBaseGeometry, floorBaseMaterial);
-  floorBase.position.set(0.125, -2.625, 0.05); // Below the wooden floor
+  floorBase.position.set(0.13, -2.63, 0.055); // x [-4.99, 5.25], z [-4.99, 5.1]
   floorBase.receiveShadow = true;
   floorBase.castShadow = true;
   room.add(floorBase);
@@ -1659,50 +1662,35 @@ function createWalls() {
   backWall.receiveShadow = true;
   room.add(backWall);
 
-  // Create left wall with actual window opening
-  // Build the wall in sections to create a real opening
-  const leftWallTopGeometry = new THREE.BoxGeometry(0.3, 2.2, 10);
-  const leftWallTop = new THREE.Mesh(leftWallTopGeometry, leftWallMaterial);
-  leftWallTop.position.x = -5.15;
-  leftWallTop.position.y = 4.4; // Position above the window
-  leftWallTop.castShadow = true;
-  leftWallTop.receiveShadow = true;
-  room.add(leftWallTop);
-
-  const leftWallBottomGeometry = new THREE.BoxGeometry(0.3, 3.5, 10);
-  const leftWallBottom = new THREE.Mesh(
-    leftWallBottomGeometry,
-    leftWallMaterial
-  );
-  leftWallBottom.position.x = -5.15;
-  leftWallBottom.position.y = -1; // Position below the window
-  leftWallBottom.castShadow = true;
-  leftWallBottom.receiveShadow = true;
-  room.add(leftWallBottom);
-
-  // Back section of wall (behind the window). Fills exactly the window
-  // band y [0.75, 3.3] between the bottom and top pieces (previously
-  // y [0.5, 3.5], overlapping both), z [-5, -2.1].
-  const leftWallLeftGeometry = new THREE.BoxGeometry(0.3, 2.55, 2.9);
-  const leftWallLeft = new THREE.Mesh(leftWallLeftGeometry, leftWallMaterial);
-  leftWallLeft.position.x = -5.15;
-  leftWallLeft.position.y = 2.025;
-  leftWallLeft.position.z = -3.55;
-  leftWallLeft.castShadow = true;
-  leftWallLeft.receiveShadow = true;
-  room.add(leftWallLeft);
-
-  // Front section of wall (in front of the window). Same exact window
-  // band y [0.75, 3.3], z [-1, 5], leaving a clean window opening
-  // z [-2.1, -1] x y [0.75, 3.3] with no overlapping blocks.
-  const leftWallRightGeometry = new THREE.BoxGeometry(0.3, 2.55, 6);
-  const leftWallRight = new THREE.Mesh(leftWallRightGeometry, leftWallMaterial);
-  leftWallRight.position.x = -5.15;
-  leftWallRight.position.y = 2.025;
-  leftWallRight.position.z = 2;
-  leftWallRight.castShadow = true;
-  leftWallRight.receiveShadow = true;
-  room.add(leftWallRight);
+  // Left wall as ONE extruded piece with a real window hole, instead of
+  // four manually placed blocks whose shared faces were coplanar
+  // (z-fighting seams). Shape x = -roomZ, shape y = roomY; extruded
+  // 0.3 thick, rotated so thickness runs x [-5.3, -5]. Outer span
+  // z [-4.99, 5] (hair clear of the back wall inner face z = -5),
+  // y [-2.75, 5.5]; window hole z [-2.1, -1] x y [0.75, 3.3].
+  const leftWallShape = new THREE.Shape();
+  leftWallShape.moveTo(-5, -2.75);
+  leftWallShape.lineTo(4.99, -2.75);
+  leftWallShape.lineTo(4.99, 5.5);
+  leftWallShape.lineTo(-5, 5.5);
+  leftWallShape.closePath();
+  const windowHole = new THREE.Path();
+  windowHole.moveTo(1, 0.75);
+  windowHole.lineTo(2.1, 0.75);
+  windowHole.lineTo(2.1, 3.3);
+  windowHole.lineTo(1, 3.3);
+  windowHole.closePath();
+  leftWallShape.holes.push(windowHole);
+  const leftWallGeometry = new THREE.ExtrudeGeometry(leftWallShape, {
+    depth: 0.3,
+    bevelEnabled: false,
+  });
+  const leftWall = new THREE.Mesh(leftWallGeometry, leftWallMaterial);
+  leftWall.rotation.y = Math.PI / 2;
+  leftWall.position.x = -5.3;
+  leftWall.castShadow = true;
+  leftWall.receiveShadow = true;
+  room.add(leftWall);
 
   // Top border/trim for back wall
   // Back trim spans x [-5.4, 5.1], z [-5.4, -4.8] and owns the corner;
@@ -1718,7 +1706,7 @@ function createWalls() {
   );
   backWallTrim.position.z = -5.1; // Positioned at the front edge of the wall
   backWallTrim.position.x = -0.15;
-  backWallTrim.position.y = 5.65; // Positioned at the top of the wall
+  backWallTrim.position.y = 5.66; // bottom y=5.51, hair above wall top
   backWallTrim.castShadow = true;
   backWallTrim.receiveShadow = true;
   room.add(backWallTrim);
@@ -1732,7 +1720,7 @@ function createWalls() {
     leftWallTrimGeometry,
     leftWallTrimMaterial
   );
-  leftWallTrim.position.set(-5.1, 5.65, 0.11); // Abuts the back trim at the corner, no coplanar face
+  leftWallTrim.position.set(-5.1, 5.66, 0.11); // Abuts the back trim at the corner, no coplanar face
   leftWallTrim.castShadow = true;
   leftWallTrim.receiveShadow = true;
   room.add(leftWallTrim);
@@ -2070,9 +2058,10 @@ function createWindow() {
   skyPaneMaterial.depthWrite = false;
   const skyPane = new THREE.Mesh(skyPaneGeometry, skyPaneMaterial);
   skyPane.userData.isRoomShell = true;
+  skyPane.userData.noMirror = true; // sky/light effects don't reflect
   skyPane.renderOrder = 1;
   // Place slightly behind the left wall so it's visible through the opening
-  skyPane.position.set(-5.28, 2.025, -1.55);
+  skyPane.position.set(-5.32, 2.025, -1.55); // behind wall outer face x=-5.3
   skyPane.rotation.y = Math.PI / 2;
   room.add(skyPane);
 }
@@ -2082,6 +2071,7 @@ function createSunlightBeams() {
   const sunlightGroup = new THREE.Group();
   sunlightGroup.name = "sunlightBeams";
   sunlightGroup.userData.isRoomShell = true;
+  sunlightGroup.userData.noMirror = true; // light beams don't reflect
 
   // Window position and dimensions (from createWindow function)
   const windowX = -5.15;
