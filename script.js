@@ -155,6 +155,8 @@ function init3D() {
   renderer.physicallyCorrectLights = true;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Mirror reflection materials clip everything above the floor underside
+  renderer.localClippingEnabled = true;
 
   // Setup bloom postprocessing for glow effects
   setupBloomEffect();
@@ -1228,32 +1230,10 @@ function createMenuReflection() {
   // Position the mirrored menu so it reflects across the floor plane
   mirroredMenuGroup.position.y = -5.5;
 
-  // Make the mirrored menu look like a water reflection
+  // Make the mirrored menu look like a water reflection (furniture layer,
+  // clipped below the floor like the room reflection)
   mirroredMenuGroup.traverse((child) => {
-    if (child.isMesh) {
-      child.castShadow = false;
-      child.receiveShadow = false;
-      child.renderOrder = 2;
-    }
-    if (child.isMesh && child.material) {
-      // Create a new material to avoid affecting the original
-      const reflectionMaterial = child.material.clone();
-      reflectionMaterial.transparent = true;
-      reflectionMaterial.opacity = 0.25; // More subtle water-like reflection
-      reflectionMaterial.depthWrite = false; // Prevent z-fighting
-
-      // Add water-like blue tint and darken
-      if (reflectionMaterial.color) {
-        reflectionMaterial.color.multiplyScalar(0.4); // Darker
-        // Add subtle blue tint for water effect
-        reflectionMaterial.color.r *= 0.8;
-        reflectionMaterial.color.g *= 0.9;
-        reflectionMaterial.color.b *= 1.1;
-      }
-
-      // Apply the new material
-      child.material = reflectionMaterial;
-    }
+    if (child.isMesh) applyMirrorStyle(child, 0.25, 3);
   });
 
   // Add the mirrored menu to the scene
@@ -1390,6 +1370,66 @@ function prepareAsset(asset) {
   return cloned;
 }
 
+// --- Mirror reflection helpers ---
+// The room is mirrored across y = -2.75 (the underside of the floor base:
+// mirroredRoom.scale.y = -1, position.y = -5.5). Everything reflected must
+// stay below that plane, so reflected materials share a clipping plane just
+// under the floor base (slightly below -2.75 so the mirrored floor-base top
+// face is not coplanar with the real one and cannot z-fight).
+function getMirrorClippingPlane() {
+  if (!window.mirrorClippingPlane) {
+    window.mirrorClippingPlane = new THREE.Plane(
+      new THREE.Vector3(0, -1, 0),
+      -2.78
+    );
+  }
+  return window.mirrorClippingPlane;
+}
+
+// True if the node or any ancestor below the mirrored root is room shell
+// (floor/walls/trims/sky/beams). The root itself is never shell.
+function isRoomShellNode(node, root) {
+  let current = node;
+  while (current && current !== root) {
+    if (current.userData && current.userData.isRoomShell) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function makeReflectionMaterial(material, opacity, darken) {
+  const reflectionMaterial = material.clone();
+  reflectionMaterial.transparent = true;
+  reflectionMaterial.opacity = opacity;
+  reflectionMaterial.depthWrite = false; // ghostly layers, no hard occlusion
+  reflectionMaterial.depthTest = true; // still hidden behind the real floor
+  reflectionMaterial.clippingPlanes = [getMirrorClippingPlane()];
+  if (reflectionMaterial.color) {
+    reflectionMaterial.color.multiplyScalar(darken || 0.4); // Darker
+    // Add subtle blue tint for water effect
+    reflectionMaterial.color.r *= 0.8;
+    reflectionMaterial.color.g *= 0.9;
+    reflectionMaterial.color.b *= 1.1;
+  }
+  return reflectionMaterial;
+}
+
+// Style one mirrored mesh: no shadows, explicit draw order (shell first,
+// furniture/menu after so big wall planes never paint over furniture),
+// clipped below the floor.
+function applyMirrorStyle(child, opacity, renderOrder, darken) {
+  child.castShadow = false;
+  child.receiveShadow = false;
+  child.renderOrder = renderOrder;
+  if (child.material) {
+    child.material = Array.isArray(child.material)
+      ? child.material.map((material) =>
+          makeReflectionMaterial(material, opacity, darken)
+        )
+      : makeReflectionMaterial(child.material, opacity, darken);
+  }
+}
+
 // Create mirror reflection of the scene
 function createMirrorReflection() {
   // Clone the entire room
@@ -1401,64 +1441,30 @@ function createMirrorReflection() {
   // This was working correctly for manually created items
   mirroredRoom.position.y = -5.5;
 
-  // Make the mirrored room look like a water reflection
-  // Exclude glow meshes from the reflection
+  // Full mirror reflection: room shell (floor/walls/trims/sky/beams) and
+  // furniture both reflect. The shell is fainter and drawn first
+  // (renderOrder 2), furniture after it (renderOrder 3), so the big
+  // reflected wall planes never paint over the reflected furniture the way
+  // default transparent sorting did. Everything is clipped below the floor.
+  mirroredRoom.visible = true;
   mirroredRoom.traverse((child) => {
-    // Skip glow meshes and the room shell (floor/walls/trims/sky/beams):
-    // reflected walls overlapped the reflected furniture as transparent slabs
-    if (
-      child.userData &&
-      (child.userData.isGlowMesh || child.userData.isRoomShell)
-    ) {
+    // Skip glow meshes - they shouldn't appear in the reflection
+    if (child.userData && child.userData.isGlowMesh) {
       child.visible = false;
       return;
     }
-    if (child.isMesh) {
-      child.castShadow = false;
-      child.receiveShadow = false;
-      child.renderOrder = 2;
-    }
-
-    if (child.isMesh && child.material) {
-      if (Array.isArray(child.material)) {
-        child.material.forEach((material) => {
-          // Create a new material to avoid affecting the original
-          const reflectionMaterial = material.clone();
-          reflectionMaterial.transparent = true;
-          reflectionMaterial.opacity = 0.25; // More subtle water-like reflection
-          reflectionMaterial.depthWrite = false; // Prevent z-fighting
-
-          // Add water-like blue tint and darken
-          if (reflectionMaterial.color) {
-            reflectionMaterial.color.multiplyScalar(0.4); // Darker
-            // Add subtle blue tint for water effect
-            reflectionMaterial.color.r *= 0.8;
-            reflectionMaterial.color.g *= 0.9;
-            reflectionMaterial.color.b *= 1.1;
-          }
-
-          // Apply the new material
-          child.material = reflectionMaterial;
-        });
-      } else {
-        // Create a new material to avoid affecting the original
-        const reflectionMaterial = child.material.clone();
-        reflectionMaterial.transparent = true;
-        reflectionMaterial.opacity = 0.25; // More subtle water-like reflection
-        reflectionMaterial.depthWrite = false; // Prevent z-fighting
-
-        // Add water-like blue tint and darken
-        if (reflectionMaterial.color) {
-          reflectionMaterial.color.multiplyScalar(0.4); // Darker
-          // Add subtle blue tint for water effect
-          reflectionMaterial.color.r *= 0.8;
-          reflectionMaterial.color.g *= 0.9;
-          reflectionMaterial.color.b *= 1.1;
-        }
-
-        // Apply the new material
-        child.material = reflectionMaterial;
+    if (!child.isMesh) return;
+    if (isRoomShellNode(child, mirroredRoom)) {
+      // Sunlight beams stay barely-there streaks, other shell is a faint wash
+      let node = child;
+      let isBeam = false;
+      while (node && node !== mirroredRoom) {
+        if (node.name === "sunlightBeams") isBeam = true;
+        node = node.parent;
       }
+      applyMirrorStyle(child, isBeam ? 0.08 : 0.2, 2, 0.65);
+    } else {
+      applyMirrorStyle(child, 0.32, 3, 0.5);
     }
   });
 
@@ -1468,7 +1474,7 @@ function createMirrorReflection() {
   // Store reference to mirrored room for adding new assets later
   window.mirroredRoom = mirroredRoom;
 
-  console.log("Room reflection created successfully (glow meshes excluded)!");
+  console.log("Room reflection created successfully (full shell + furniture, clipped below floor)!");
 }
 
 // Add new asset to mirror reflection
@@ -1490,52 +1496,13 @@ function addAssetToMirror(asset) {
   // For proper mirror reflection: mirroredY = -4.5 - assetY (relative to mirrored room position)
   mirroredAsset.position.y = -1 + asset.position.y;
 
-  // Apply reflection material to the mirrored asset
+  // Apply reflection material to the mirrored asset (furniture layer)
   mirroredAsset.traverse((child) => {
-    // Skip glow meshes - they shouldn't appear in the reflection
     if (child.userData && child.userData.isGlowMesh) {
       child.visible = false;
       return;
     }
-    if (child.isMesh) {
-      child.castShadow = false;
-      child.receiveShadow = false;
-      child.renderOrder = 2;
-    }
-
-    if (child.isMesh && child.material) {
-      if (Array.isArray(child.material)) {
-        child.material.forEach((material) => {
-          const reflectionMaterial = material.clone();
-          reflectionMaterial.transparent = true;
-          reflectionMaterial.opacity = 0.25;
-          reflectionMaterial.depthWrite = false;
-
-          if (reflectionMaterial.color) {
-            reflectionMaterial.color.multiplyScalar(0.4);
-            reflectionMaterial.color.r *= 0.8;
-            reflectionMaterial.color.g *= 0.9;
-            reflectionMaterial.color.b *= 1.1;
-          }
-
-          child.material = reflectionMaterial;
-        });
-      } else {
-        const reflectionMaterial = child.material.clone();
-        reflectionMaterial.transparent = true;
-        reflectionMaterial.opacity = 0.25;
-        reflectionMaterial.depthWrite = false;
-
-        if (reflectionMaterial.color) {
-          reflectionMaterial.color.multiplyScalar(0.4);
-          reflectionMaterial.color.r *= 0.8;
-          reflectionMaterial.color.g *= 0.9;
-          reflectionMaterial.color.b *= 1.1;
-        }
-
-        child.material = reflectionMaterial;
-      }
-    }
+    if (child.isMesh) applyMirrorStyle(child, 0.32, 3, 0.5);
   });
 
   // Add to mirrored room
@@ -1755,10 +1722,12 @@ function createWalls() {
   room.add(leftWallTrim);
 
   // Tag the room shell (floor, walls, trims) so the mirror reflection can
-  // exclude it: reflected walls rendered as huge transparent slabs that
-  // overlapped the reflected furniture below the floor.
-  room.traverse((child) => {
-    child.userData.isRoomShell = true;
+  // draw it fainter and before the furniture. Tag only the shell children
+  // added so far, never the room root itself.
+  room.children.forEach((shellChild) => {
+    shellChild.traverse((child) => {
+      child.userData.isRoomShell = true;
+    });
   });
 }
 
