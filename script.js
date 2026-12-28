@@ -140,7 +140,7 @@ function init3D() {
 
   // Scene
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xfdf3e7); // warm daylight backdrop
+  scene.background = new THREE.Color(0xf2ead9); // warm daylight backdrop
 
   // Camera
   camera = new THREE.PerspectiveCamera(
@@ -182,12 +182,12 @@ function init3D() {
   // Lighting
   // Daylight rig: soft sky fill + warm sun raking in through the
   // left window + a gentle bounce so shadow sides stay readable.
-  const hemiLight = new THREE.HemisphereLight(0xfff4e0, 0xd8b49a, 0.55);
+  const hemiLight = new THREE.HemisphereLight(0xfff6e8, 0xb99f83, 0.5);
   scene.add(hemiLight);
-  const ambientLight = new THREE.AmbientLight(0xffe8cc, 0.25);
+  const ambientLight = new THREE.AmbientLight(0xf7ecd8, 0.22);
   scene.add(ambientLight);
 
-  const directionalLight = new THREE.DirectionalLight(0xffdfae, 1.15);
+  const directionalLight = new THREE.DirectionalLight(0xffe3b8, 1.05);
   directionalLight.position.set(-9, 7, -1.5); // outside the window
   directionalLight.target.position.set(1.5, -2, -0.5);
   scene.add(directionalLight.target);
@@ -1073,20 +1073,20 @@ function createMenuTextOverlays(menuItems) {
       context.fillStyle = "#2E2019"; // Dark brown for title
       context.font = `bold ${Math.floor(
         260 * fontSizeMultiplier
-      )}px 'Comic Sans MS', cursive, sans-serif`;
+      )}px 'Fredoka', sans-serif`;
       context.textAlign = "left";
       context.textBaseline = "middle";
 
       // Create thick text with multiple outlines - enhanced for mobile
-      context.lineWidth = 32 * outlineWidthMultiplier; // Very thick outline
-      context.strokeStyle = "#e6bcc4"; // Pink outline for title
+      context.lineWidth = 14 * outlineWidthMultiplier; // Very thick outline
+      context.strokeStyle = "#33513f"; // Pink outline for title
       context.strokeText(item.text.toLowerCase(), 80, canvas.height / 2);
 
-      context.lineWidth = 24 * outlineWidthMultiplier; // Thick middle outline
-      context.strokeStyle = "#edcad1"; // Lighter pink
+      context.lineWidth = 10 * outlineWidthMultiplier; // Thick middle outline
+      context.strokeStyle = "#d9c7a7"; // Lighter pink
       context.strokeText(item.text.toLowerCase(), 80, canvas.height / 2);
 
-      context.lineWidth = 16 * outlineWidthMultiplier; // Thick inner outline
+      context.lineWidth = 6 * outlineWidthMultiplier; // Thick inner outline
       context.strokeStyle = "#ffffff"; // White inner outline
       context.strokeText(item.text.toLowerCase(), 80, canvas.height / 2);
 
@@ -1113,7 +1113,7 @@ function createMenuTextOverlays(menuItems) {
       context.fillStyle = "#2E2019"; // Dark brown for menu items
       context.font = `bold ${Math.floor(
         240 * fontSizeMultiplier
-      )}px 'Comic Sans MS', cursive, sans-serif`;
+      )}px 'Fredoka', sans-serif`;
       context.textAlign = "left";
       context.textBaseline = "middle";
 
@@ -1372,7 +1372,7 @@ function setHoveredHotspot(proxy, clientX, clientY) {
         const shell = new THREE.Mesh(
           mesh.geometry,
           new THREE.MeshBasicMaterial({
-            color: 0xe88ca0,
+            color: 0xc99a4a,
             side: THREE.BackSide,
             transparent: true,
             opacity: 0.85,
@@ -1661,7 +1661,7 @@ function createRoomDecor() {
 
   // Layered oval rug in the middle of the floor (floor top is y=-2)
   const rugLayers = [
-    [2.6, 0xf3e3d3], [2.25, 0xe8c8c8], [1.85, 0xf7ecdd], [1.4, 0xcdd8c0],
+    [2.6, 0x33513f], [2.25, 0xefe6d4], [1.85, 0x5a4030], [1.4, 0xe7dcc6],
   ];
   rugLayers.forEach(([r, color], i) => {
     const rug = new THREE.Mesh(new THREE.CircleGeometry(r, 48), lam(color));
@@ -1688,17 +1688,17 @@ function createRoomDecor() {
   const posterDraws = [
     (c, w, h) => { // sun over hills
       c.fillStyle = "#f7e8d5"; c.fillRect(0, 0, w, h);
-      c.fillStyle = "#e8a87c"; c.beginPath(); c.arc(w/2, h*0.42, 52, 0, 7); c.fill();
-      c.fillStyle = "#a8b89a"; c.beginPath(); c.moveTo(0, h); c.quadraticCurveTo(w*0.4, h*0.55, w, h*0.8); c.lineTo(w, h); c.fill();
-      c.fillStyle = "#7d9170"; c.beginPath(); c.moveTo(0, h); c.quadraticCurveTo(w*0.7, h*0.7, w, h); c.fill();
+      c.fillStyle = "#c99a4a"; c.beginPath(); c.arc(w/2, h*0.42, 52, 0, 7); c.fill();
+      c.fillStyle = "#7d9170"; c.beginPath(); c.moveTo(0, h); c.quadraticCurveTo(w*0.4, h*0.55, w, h*0.8); c.lineTo(w, h); c.fill();
+      c.fillStyle = "#33513f"; c.beginPath(); c.moveTo(0, h); c.quadraticCurveTo(w*0.7, h*0.7, w, h); c.fill();
     },
     (c, w, h) => { // arch + stripes, photo-print feel
       c.fillStyle = "#f3e3d3"; c.fillRect(0, 0, w, h);
-      c.fillStyle = "#c97b63"; c.beginPath(); c.arc(w/2, h*0.45, 70, Math.PI, 0); c.rect(w/2-70, h*0.45, 140, h*0.4); c.fill();
-      c.fillStyle = "#e8c8c8"; c.fillRect(0, h*0.82, w, 10); c.fillRect(0, h*0.9, w, 10);
+      c.fillStyle = "#33513f"; c.beginPath(); c.arc(w/2, h*0.45, 70, Math.PI, 0); c.rect(w/2-70, h*0.45, 140, h*0.4); c.fill();
+      c.fillStyle = "#c99a4a"; c.fillRect(0, h*0.82, w, 10); c.fillRect(0, h*0.9, w, 10);
     },
     (c, w, h) => { // sea + sky bands
-      const bands = ["#bcd6e8", "#8fb8d8", "#5f93b8", "#f3e3d3"];
+      const bands = ["#dfe5d8", "#9db29a", "#33513f", "#efe6d4"];
       bands.forEach((b, i) => { c.fillStyle = b; c.fillRect(0, h*i/4, w, h/4); });
       c.fillStyle = "#fff6e8"; c.beginPath(); c.arc(w*0.72, h*0.18, 30, 0, 7); c.fill();
     },
@@ -1709,7 +1709,7 @@ function createRoomDecor() {
     { x: -0.75, y: 3.25, w: 1.2, h: 1.5, tilt: -0.01 },
   ];
   posterSpots.forEach((spot, i) => {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(spot.w + 0.09, spot.h + 0.09, 0.05), lam(0x8a5a3b));
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(spot.w + 0.09, spot.h + 0.09, 0.05), lam(0x5a4030));
     frame.position.set(spot.x, spot.y, -4.96);
     frame.rotation.z = spot.tilt;
     decor.add(frame);
@@ -1767,11 +1767,11 @@ function createRoomDecor() {
   // Floor plants: terracotta pot + layered leaf cones/spheres
   function floorPlant(x, z, scale) {
     const g = new THREE.Group();
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.55, 14), lam(0xc97b63));
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.55, 14), lam(0xa9714f));
     pot.position.y = 0.28; pot.castShadow = true; g.add(pot);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.1, 14), lam(0xb96a52));
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.1, 14), lam(0x8a5a3b));
     rim.position.y = 0.56; g.add(rim);
-    const greens = [0x5f8f5a, 0x74a56b, 0x4c7a4a];
+    const greens = [0x33513f, 0x4c6b52, 0x2a4434];
     for (let i = 0; i < 9; i++) {
       const leaf = new THREE.Mesh(
         new THREE.ConeGeometry(0.16, 1.15, 7),
@@ -1783,7 +1783,7 @@ function createRoomDecor() {
       leaf.castShadow = true;
       g.add(leaf);
     }
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), lam(0x6b9a62));
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), lam(0x4c6b52));
     crown.position.y = 1.35; crown.scale.y = 1.3; crown.castShadow = true; g.add(crown);
     g.position.set(x, -2, z);
     g.scale.setScalar(scale);
@@ -1794,14 +1794,14 @@ function createRoomDecor() {
   floorPlant(4.55, 2.6, 0.8);     // front-right, frames the view
 
   // Cushions + a small stack of books on the rug
-  [[-0.9, 1.5, 0xe8c8c8, 0.4], [1.15, 1.9, 0xcdd8c0, -0.3]].forEach(([x, z, color, rot]) => {
+  [[-0.9, 1.5, 0x33513f, 0.4], [1.15, 1.9, 0xe7dcc6, -0.3]].forEach(([x, z, color, rot]) => {
     const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.85), lam(color));
     cushion.position.set(x, -1.86, z);
     cushion.rotation.y = rot;
     cushion.castShadow = true; cushion.receiveShadow = true;
     decor.add(cushion);
   });
-  [0xc97b63, 0x8fb8d8, 0xe8c8c8].forEach((color, i) => {
+  [0x5a4030, 0x33513f, 0xe7dcc6].forEach((color, i) => {
     const book = new THREE.Mesh(new THREE.BoxGeometry(0.55 - i * 0.06, 0.09, 0.42 - i * 0.04), lam(color));
     book.position.set(0.15, -1.92 + i * 0.095, 1.75);
     book.rotation.y = i * 0.35;
@@ -1830,7 +1830,7 @@ function createRoomDecor() {
 
 // Create shelves above the desk
 function createShelves() {
-  const shelfMaterial = new THREE.MeshLambertMaterial({ color: 0xffffff }); // White color
+  const shelfMaterial = new THREE.MeshLambertMaterial({ color: 0x5a4030 }); // White color
 
   // Top shelf
   const shelfGeometry = new THREE.BoxGeometry(3, 0.1, 1);
@@ -1917,22 +1917,22 @@ function createWoodPlanksTexture({
 
 function createWalls() {
   // Custom wall color as requested
-  const backWallMaterial = new THREE.MeshLambertMaterial({ color: 0xecc8af });
-  const leftWallMaterial = new THREE.MeshLambertMaterial({ color: 0xecc8af });
-  const trimMaterial = new THREE.MeshLambertMaterial({ color: 0xff91a4 });
+  const backWallMaterial = new THREE.MeshLambertMaterial({ color: 0xf2ead9 });
+  const leftWallMaterial = new THREE.MeshLambertMaterial({ color: 0xece1cc });
+  const trimMaterial = new THREE.MeshLambertMaterial({ color: 0x5a4030 });
 
   // Floor - made thicker with box geometry
   const floorGeometry = new THREE.BoxGeometry(9.99, 0.5, 9.99); // x/z [-4.99, 5]: hair clear of wall faces
   const woodTexture = createWoodPlanksTexture({
     planks: 8,
-    baseColor: "#c48a5a", // brighter, warmer base
+    baseColor: "#a97a55", // brighter, warmer base
     variation: 18,
-    seamColor: "#8b5a3c",
+    seamColor: "#6e4c33",
   });
   woodTexture.repeat.set(2, 3);
   const floorMaterial = new THREE.MeshLambertMaterial({
     map: woodTexture,
-    color: 0x9a6b46, // brighter floor color
+    color: 0xc4a582, // walnut floor tint
   });
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);
   // No rotation needed for box geometry - it's already oriented correctly
@@ -2004,7 +2004,7 @@ function createWalls() {
   const backWallTrimGeometry = new THREE.BoxGeometry(10.4, 0.3, 0.6); // x [-5.4, 5], right end flush with wall
 
   const backWallTrimMaterial = new THREE.MeshLambertMaterial({
-    color: 0x5d4222,
+    color: 0x5a4030,
   }); // Simple dark brown color
   const backWallTrim = new THREE.Mesh(
     backWallTrimGeometry,
@@ -2020,7 +2020,7 @@ function createWalls() {
   // Top border/trim for left wall
   const leftWallTrimGeometry = new THREE.BoxGeometry(0.6, 0.3, 9.78); // z [-4.78, 5], hair clear of back trim face
   const leftWallTrimMaterial = new THREE.MeshLambertMaterial({
-    color: 0x5d4222,
+    color: 0x5a4030,
   }); // Simple dark brown color
   const leftWallTrim = new THREE.Mesh(
     leftWallTrimGeometry,
@@ -2058,7 +2058,7 @@ function createPlant(x, y, z, plantColor = 0x2e7d32) {
 
   // Cute pot - pastel colors
   const potGeometry = new THREE.CylinderGeometry(0.15, 0.15, 0.2, 8);
-  const potMaterial = new THREE.MeshLambertMaterial({ color: 0xffc0cb }); // Pink pot
+  const potMaterial = new THREE.MeshLambertMaterial({ color: 0xa9714f }); // Pink pot
   const pot = new THREE.Mesh(potGeometry, potMaterial);
   pot.position.set(0, 0, 0);
   pot.castShadow = true;
@@ -2076,7 +2076,7 @@ function createPlant(x, y, z, plantColor = 0x2e7d32) {
   // Add small flowers
   for (let i = 0; i < 3; i++) {
     const flowerGeometry = new THREE.SphereGeometry(0.03, 4, 4);
-    const flowerMaterial = new THREE.MeshLambertMaterial({ color: 0xff69b4 }); // Hot pink flowers
+    const flowerMaterial = new THREE.MeshLambertMaterial({ color: 0xe7dcc6 }); // Hot pink flowers
     const flower = new THREE.Mesh(flowerGeometry, flowerMaterial);
     flower.position.set(
       (Math.random() - 0.5) * 0.3,
@@ -2120,19 +2120,19 @@ function addGlowEffectToBooks(books) {
         {
           scale: 1.01,
           opacity: 0.04,
-          color: 0xf8bbd9,
+          color: 0xd9b878,
           blending: THREE.AdditiveBlending,
         },
         {
           scale: 1.03,
           opacity: 0.025,
-          color: 0xf0a8c8,
+          color: 0xc99a4a,
           blending: THREE.AdditiveBlending,
         },
         {
           scale: 1.05,
           opacity: 0.015,
-          color: 0xe898b8,
+          color: 0xb98a3e,
           blending: THREE.AdditiveBlending,
         },
       ];
@@ -2202,13 +2202,13 @@ function addCakeGlowEffect(cake) {
         {
           scale: 1.01,
           opacity: 0.02,
-          color: 0xf8bbd9,
+          color: 0xd9b878,
           blending: THREE.AdditiveBlending,
         },
         {
           scale: 1.02,
           opacity: 0.01,
-          color: 0xf0a8c8,
+          color: 0xc99a4a,
           blending: THREE.AdditiveBlending,
         },
       ];
@@ -4225,171 +4225,10 @@ function initProjectFolders() {
 }
 
 // Briefcase Experience Animations
-function initBriefcaseAnimations() {
-  const briefcaseModal = document.querySelector(".briefcase-modal");
-  const experienceCards = document.querySelectorAll(".experience-card");
-  const statBadges = document.querySelectorAll(".stat-badge");
-  const companyLogos = document.querySelectorAll(".company-logo");
-  const techTags = document.querySelectorAll(".tech-tag");
-  const highlightItems = document.querySelectorAll(".highlight-item");
-
-  // Add staggered animation to experience cards on hover
-  experienceCards.forEach((card, index) => {
-    card.addEventListener("mouseenter", () => {
-      // Add a subtle glow effect
-      card.style.boxShadow =
-        "0 25px 50px rgba(102, 126, 234, 0.2), 0 0 0 1px rgba(102, 126, 234, 0.3)";
-
-      // Animate the company logo
-      const logo = card.querySelector(".company-logo");
-      if (logo) {
-        logo.style.transform = "scale(1.15) rotate(10deg)";
-        logo.style.transition = "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)";
-      }
-
-      // Animate tech tags
-      const tags = card.querySelectorAll(".tech-tag");
-      tags.forEach((tag, tagIndex) => {
-        setTimeout(() => {
-          tag.style.transform = "translateY(-3px) scale(1.05)";
-          tag.style.transition = "transform 0.2s ease";
-        }, tagIndex * 50);
-      });
-
-      // Animate highlight items
-      const highlights = card.querySelectorAll(".highlight-item");
-      highlights.forEach((item, itemIndex) => {
-        setTimeout(() => {
-          item.style.transform = "translateY(-2px) scale(1.02)";
-          item.style.transition = "transform 0.2s ease";
-        }, itemIndex * 100);
-      });
-    });
-
-    card.addEventListener("mouseleave", () => {
-      // Reset all animations
-      card.style.boxShadow = "";
-
-      const logo = card.querySelector(".company-logo");
-      if (logo) {
-        logo.style.transform = "";
-      }
-
-      const tags = card.querySelectorAll(".tech-tag");
-      tags.forEach((tag) => {
-        tag.style.transform = "";
-      });
-
-      const highlights = card.querySelectorAll(".highlight-item");
-      highlights.forEach((item) => {
-        item.style.transform = "";
-      });
-    });
-  });
-
-  // Add click animation to stat badges
-  statBadges.forEach((badge) => {
-    badge.addEventListener("click", () => {
-      badge.style.transform = "scale(0.95)";
-      setTimeout(() => {
-        badge.style.transform = "";
-      }, 150);
-    });
-  });
-
-  // Add ripple effect to company logos
-  companyLogos.forEach((logo) => {
-    logo.addEventListener("click", (e) => {
-      const ripple = document.createElement("div");
-      const rect = logo.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height);
-      const x = e.clientX - rect.left - size / 2;
-      const y = e.clientY - rect.top - size / 2;
-
-      ripple.style.cssText = `
-        position: absolute;
-        width: ${size}px;
-        height: ${size}px;
-        left: ${x}px;
-        top: ${y}px;
-        background: rgba(255, 255, 255, 0.3);
-        border-radius: 50%;
-        transform: scale(0);
-        animation: ripple 0.6s ease-out;
-        pointer-events: none;
-      `;
-
-      logo.style.position = "relative";
-      logo.style.overflow = "hidden";
-      logo.appendChild(ripple);
-
-      setTimeout(() => {
-        ripple.remove();
-      }, 600);
-    });
-  });
-
-  // Add CSS for ripple animation
-  const style = document.createElement("style");
-  style.textContent = `
-    @keyframes ripple {
-      to {
-        transform: scale(2);
-        opacity: 0;
-      }
-    }
-  `;
-  document.head.appendChild(style);
-
-  // Add floating animation to tech tags
-  techTags.forEach((tag, index) => {
-    tag.addEventListener("mouseenter", () => {
-      tag.style.transform = "translateY(-4px) scale(1.1)";
-      tag.style.boxShadow = "0 8px 20px rgba(102, 126, 234, 0.3)";
-    });
-
-    tag.addEventListener("mouseleave", () => {
-      tag.style.transform = "";
-      tag.style.boxShadow = "";
-    });
-  });
-
-  // Add typewriter effect to achievement descriptions
-  const achievementDescriptions = document.querySelectorAll(
-    ".achievement-description p"
-  );
-  achievementDescriptions.forEach((desc, index) => {
-    const originalText = desc.textContent;
-    desc.textContent = "";
-    desc.style.borderRight = "2px solid #d4849a";
-    desc.style.animation = "blink 1s infinite";
-
-    setTimeout(() => {
-      let i = 0;
-      const typeWriter = () => {
-        if (i < originalText.length) {
-          desc.textContent += originalText.charAt(i);
-          i++;
-          setTimeout(typeWriter, 20);
-        } else {
-          desc.style.borderRight = "none";
-          desc.style.animation = "none";
-        }
-      };
-      typeWriter();
-    }, 2000 + index * 1000);
-  });
-
-  // Add blink animation for typewriter effect
-  const blinkStyle = document.createElement("style");
-  blinkStyle.textContent = `
-    @keyframes blink {
-      0%, 50% { border-color: #d4849a; }
-      51%, 100% { border-color: transparent; }
-    }
-  `;
-  document.head.appendChild(blinkStyle);
-}
+// Entrance motion is CSS-only (cardRise in styles.css, scoped to
+// .content-section.active) so cards rise cleanly with no JS stagger,
+// hover transforms, or typewriter effects fighting it.
+function initBriefcaseAnimations() {}
 
 // Collapsible Section Functionality
 function toggleSection(sectionName) {
