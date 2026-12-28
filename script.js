@@ -1230,6 +1230,11 @@ function createMenuReflection() {
 
   // Make the mirrored menu look like a water reflection
   mirroredMenuGroup.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = false;
+      child.receiveShadow = false;
+      child.renderOrder = 2;
+    }
     if (child.isMesh && child.material) {
       // Create a new material to avoid affecting the original
       const reflectionMaterial = child.material.clone();
@@ -1399,10 +1404,19 @@ function createMirrorReflection() {
   // Make the mirrored room look like a water reflection
   // Exclude glow meshes from the reflection
   mirroredRoom.traverse((child) => {
-    // Skip glow meshes - they shouldn't appear in the reflection
-    if (child.userData && child.userData.isGlowMesh) {
+    // Skip glow meshes and the room shell (floor/walls/trims/sky/beams):
+    // reflected walls overlapped the reflected furniture as transparent slabs
+    if (
+      child.userData &&
+      (child.userData.isGlowMesh || child.userData.isRoomShell)
+    ) {
       child.visible = false;
       return;
+    }
+    if (child.isMesh) {
+      child.castShadow = false;
+      child.receiveShadow = false;
+      child.renderOrder = 2;
     }
 
     if (child.isMesh && child.material) {
@@ -1482,6 +1496,11 @@ function addAssetToMirror(asset) {
     if (child.userData && child.userData.isGlowMesh) {
       child.visible = false;
       return;
+    }
+    if (child.isMesh) {
+      child.castShadow = false;
+      child.receiveShadow = false;
+      child.renderOrder = 2;
     }
 
     if (child.isMesh && child.material) {
@@ -1734,6 +1753,13 @@ function createWalls() {
   leftWallTrim.castShadow = true;
   leftWallTrim.receiveShadow = true;
   room.add(leftWallTrim);
+
+  // Tag the room shell (floor, walls, trims) so the mirror reflection can
+  // exclude it: reflected walls rendered as huge transparent slabs that
+  // overlapped the reflected furniture below the floor.
+  room.traverse((child) => {
+    child.userData.isRoomShell = true;
+  });
 }
 
 // Removed floor trim function for simpler aesthetic
@@ -2054,7 +2080,10 @@ function createWindow() {
     opacity: 0.85,
     side: THREE.DoubleSide,
   });
+  skyPaneMaterial.depthWrite = false;
   const skyPane = new THREE.Mesh(skyPaneGeometry, skyPaneMaterial);
+  skyPane.userData.isRoomShell = true;
+  skyPane.renderOrder = 1;
   // Place slightly behind the left wall so it's visible through the opening
   skyPane.position.set(-5.15, 2, -1.5);
   skyPane.rotation.y = Math.PI / 2;
@@ -2065,6 +2094,7 @@ function createSunlightBeams() {
   // Create a group to hold all sunlight beams
   const sunlightGroup = new THREE.Group();
   sunlightGroup.name = "sunlightBeams";
+  sunlightGroup.userData.isRoomShell = true;
 
   // Window position and dimensions (from createWindow function)
   const windowX = -5.15;
