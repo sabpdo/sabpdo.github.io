@@ -2202,9 +2202,22 @@ iframe {
 
 /* Experience Header */
 .experience-header {
-  text-align: center;
+  text-align: left;
   margin-bottom: 40px;
   position: relative;
+}
+
+.briefcase-content .experience-header {
+  display: block;
+  text-align: left;
+}
+
+.briefcase-content .experience-title {
+  text-align: left;
+}
+
+.briefcase-content .experience-stats {
+  justify-content: flex-start;
 }
 
 .header-icon {
@@ -2395,6 +2408,13 @@ iframe {
 
 .meta-logo {
   background: linear-gradient(45deg, #d9c7a7, #efe6d4);
+  color: #33513f;
+}
+
+.meta-logo-mark {
+  width: 34px;
+  height: 23px;
+  display: block;
 }
 
 .nasdaq-logo {
