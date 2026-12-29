@@ -218,6 +218,26 @@
       <div class="room-reflection"></div>
     </div>
 
+    <!-- Fallback page: shown only if WebGL is missing or the 3D room
+         fails to load, so the site still works as a normal page. -->
+    <main id="fallback-page" class="fallback-page" hidden>
+      <h1 class="fallback-name">sabrina do</h1>
+      <p class="fallback-role">Software Engineer at Instagram (Meta) &middot; MIT</p>
+      <nav class="fallback-nav" aria-label="Site sections">
+        <a href="#about" class="fallback-link" data-section="about">about me</a>
+        <a href="#projects" class="fallback-link" data-section="projects">projects</a>
+        <a href="#experience" class="fallback-link" data-section="experience">work experience</a>
+        <a href="#education" class="fallback-link" data-section="education">education</a>
+        <a href="#contact" class="fallback-link" data-section="contact">contact me</a>
+      </nav>
+      <p class="fallback-links">
+        <a href="https://linkedin.com/in/sabrina-phuonglan-do" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="mailto:sabpdo@gmail.com">sabpdo@gmail.com</a>
+        <a href="https://github.com/sabpdo" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.instagram.com/3405eats/" target="_blank" rel="noopener">my eats/baking</a>
+      </p>
+    </main>
+
     <!-- Mobile menu: real HTML buttons (the 3D side titles are hidden
          on small / touch screens, where they clip and overlap the room) -->
     <nav class="mobile-menu" aria-label="Site sections">
@@ -1967,5 +1987,94 @@
     </div>
 
     <script src="script.min.js"></script>
+    <script>
+      // WebGL / loading fallback. Runs even if script.min.js or the
+      // Three.js CDN failed: if the room never starts, swap the loading
+      // screen for the normal page above instead of spinning forever.
+      (function () {
+        function showFallback() {
+          if (document.body.classList.contains("no-webgl")) return;
+          document.body.classList.add("no-webgl");
+          document.body.classList.remove("loading");
+          document.body.style.overflow = "";
+          document.body.style.position = "";
+          document.body.style.width = "";
+          document.body.style.top = "";
+          var page = document.getElementById("fallback-page");
+          if (page) page.hidden = false;
+          var loading = document.getElementById("loading-screen");
+          if (loading && loading.parentNode) {
+            loading.parentNode.removeChild(loading);
+          }
+        }
+        window.__showFallbackPage = showFallback;
+
+        // Fallback links open the same sections as the 3D titles. If the
+        // main script never loaded, toggle the section directly.
+        document
+          .querySelectorAll(".fallback-link[data-section]")
+          .forEach(function (link) {
+            link.addEventListener("click", function (e) {
+              e.preventDefault();
+              var id = link.getAttribute("data-section");
+              if (typeof window.showContentSection === "function") {
+                window.showContentSection(id);
+                return;
+              }
+              document
+                .querySelectorAll(".content-section.active")
+                .forEach(function (s) {
+                  s.classList.remove("active");
+                  s.style.display = "none";
+                });
+              var target = document.getElementById(id);
+              if (target) {
+                target.style.display = "";
+                target.classList.add("active");
+                target.addEventListener("click", function (ev) {
+                  var inner = target.querySelector(
+                    ".scrapbook-content, .desktop-window, .briefcase-container, .education-content, .contact-content"
+                  );
+                  if (!inner || !inner.contains(ev.target)) {
+                    target.classList.remove("active");
+                    target.style.display = "none";
+                  }
+                });
+              }
+            });
+          });
+
+        // No WebGL at all: show the normal page right away.
+        var webglOk = false;
+        try {
+          var probe = document.createElement("canvas");
+          webglOk = !!(
+            window.WebGLRenderingContext &&
+            (probe.getContext("webgl2") ||
+              probe.getContext("webgl") ||
+              probe.getContext("experimental-webgl"))
+          );
+        } catch (err) {
+          webglOk = false;
+        }
+        if (!webglOk) {
+          showFallback();
+          return;
+        }
+
+        // Room should start within a few seconds; if it hasn't, loading
+        // failed somewhere (CDN, script error) — fall back instead.
+        var deadline = Date.now() + 10000;
+        (function check() {
+          if (window.__roomStarted) return;
+          if (document.body.classList.contains("no-webgl")) return;
+          if (Date.now() > deadline) {
+            showFallback();
+            return;
+          }
+          setTimeout(check, 250);
+        })();
+      })();
+    </script>
   </body>
 </html>

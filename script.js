@@ -143,6 +143,42 @@ function increaseBrightnessOnGroup(object3D, factor = 1.15) {
   });
 }
 
+// WebGL / loading fallback: if the room can't run, show the normal
+// page with links (#fallback-page) instead of a stuck loading screen.
+let fallbackPageShown = false;
+function isWebGLAvailable() {
+  try {
+    const probe = document.createElement("canvas");
+    return !!(
+      window.WebGLRenderingContext &&
+      (probe.getContext("webgl2") ||
+        probe.getContext("webgl") ||
+        probe.getContext("experimental-webgl"))
+    );
+  } catch (e) {
+    return false;
+  }
+}
+
+function showFallbackPage(reason) {
+  if (fallbackPageShown) return;
+  fallbackPageShown = true;
+  console.warn("Showing fallback page:", reason || "3D room unavailable");
+  if (typeof window.__showFallbackPage === "function") {
+    window.__showFallbackPage();
+  } else {
+    document.body.classList.add("no-webgl");
+    document.body.classList.remove("loading");
+    const page = document.getElementById("fallback-page");
+    if (page) page.hidden = false;
+    const loadingScreen = document.getElementById("loading-screen");
+    if (loadingScreen && loadingScreen.parentNode) {
+      loadingScreen.parentNode.removeChild(loadingScreen);
+    }
+  }
+  enableBodyScroll();
+}
+
 // Initialize the 3D scene
 function init3D() {
   const canvas = document.getElementById("room-canvas");
@@ -150,13 +186,25 @@ function init3D() {
   // Check if canvas exists and Three.js is loaded
   if (!canvas) {
     console.error("Canvas element not found!");
+    showFallbackPage("canvas missing");
     return;
   }
 
   if (typeof THREE === "undefined") {
     console.error("Three.js not loaded!");
+    showFallbackPage("Three.js failed to load");
     return;
   }
+
+  if (!isWebGLAvailable()) {
+    showFallbackPage("WebGL not available");
+    return;
+  }
+
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    showFallbackPage("WebGL context lost");
+  });
 
   console.log("Initializing 3D scene...");
 
@@ -184,8 +232,14 @@ function init3D() {
 
   updateCameraPosition();
 
-  // Renderer
-  renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  // Renderer (throws when WebGL is missing/blocked)
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  } catch (e) {
+    console.error("WebGL renderer failed:", e);
+    showFallbackPage("WebGL renderer failed");
+    return;
+  }
   // Cap pixel ratio: full retina/mobile DPR renders several times the
   // pixels for little visible gain and is the main source of lag.
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -223,6 +277,8 @@ function init3D() {
   // Create basic room structure first
   createBasicRoom();
   animate();
+  // Room is running: cancel the inline loading watchdog in index.html.
+  window.__roomStarted = true;
   addMouseControls();
 
   // Wait for loaders to be available, then load assets
@@ -1007,6 +1063,7 @@ function createBasicRoom() {
 
 // Create 3D mobile menu with HTML text overlays
 function createMobile3DMenu() {
+  if (typeof THREE === "undefined" || !scene) return;
   if (mobileMenuGroup) {
     scene.remove(mobileMenuGroup);
   }
@@ -2932,14 +2989,23 @@ function initAudioPlayer() {
   });
 }
 
-// Check if Three.js is loaded
-function waitForThreeJS() {
+// Check if Three.js is loaded (give up after 5s and show the
+// fallback page instead of polling forever on a dead CDN)
+function waitForThreeJS(startedAt) {
+  const start = startedAt || Date.now();
   if (typeof THREE !== "undefined") {
     console.log("Three.js loaded successfully!");
-    init3D();
+    try {
+      init3D();
+    } catch (e) {
+      console.error("3D room failed to start:", e);
+      showFallbackPage("3D room failed to start");
+    }
+  } else if (Date.now() - start > 5000) {
+    console.error("Three.js did not load in time");
+    showFallbackPage("Three.js failed to load");
   } else {
-    console.log("Waiting for Three.js to load...");
-    setTimeout(waitForThreeJS, 100);
+    setTimeout(() => waitForThreeJS(start), 100);
   }
 }
 
@@ -2948,8 +3014,11 @@ document.addEventListener("DOMContentLoaded", () => {
   console.log("DOM loaded, initializing...");
 
   // Add loading class to body and prevent scrolling during loading
-  document.body.classList.add("loading");
-  preventBodyScroll();
+  // (unless the fallback page is already showing)
+  if (!document.body.classList.contains("no-webgl")) {
+    document.body.classList.add("loading");
+    preventBodyScroll();
+  }
 
   // Wait for Three.js to load
   waitForThreeJS();
