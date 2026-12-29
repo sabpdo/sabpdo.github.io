@@ -166,7 +166,7 @@ function init3D() {
 
   // Camera
   camera = new THREE.PerspectiveCamera(
-    75,
+    isMobileMenuLayout() ? 82 : 75,
     window.innerWidth / window.innerHeight,
     0.1,
     1000
@@ -179,7 +179,7 @@ function init3D() {
   targetCameraAngleY = 0.4; // But angled more to the left
   // Narrow screens crop the room at the desktop distance; pull back
   // a little there (15 is the existing zoom-out limit).
-  cameraDistance = isMobileMenuLayout() ? 15 : 13;
+  cameraDistance = isMobileMenuLayout() ? 16.4 : 13;
   targetCameraDistance = cameraDistance;
 
   updateCameraPosition();
@@ -263,7 +263,7 @@ function updateCameraPosition() {
   camera.position.set(x, y, z);
   // On mobile, aim slightly below the room so it sits higher in the
   // frame and clears the HTML bottom-sheet menu.
-  camera.lookAt(0, isMobileMenuLayout() ? -0.9 : 0, 0);
+  camera.lookAt(0, isMobileMenuLayout() ? -0.75 : 0, 0);
 }
 
 // Initialize asset loaders
@@ -505,6 +505,7 @@ function addMissingAssetsToRoom() {
     bedToUse.rotation.y = 4.75;
     room.add(bedToUse);
     increaseBrightnessOnGroup(bedToUse, 0.97);
+    if (isMobileMenuLayout()) boostSaturationOnGroup(bedToUse, 0.62);
     console.log("Added bed to room");
   }
 
@@ -541,7 +542,7 @@ function addMissingAssetsToRoom() {
     chair.position.set(3.5, -2.0, -3.5);
     chair.scale.set(4.5, 4.5, 4.5);
     chair.rotation.y = Math.PI;
-    boostSaturationOnGroup(chair, 1.05);
+    boostSaturationOnGroup(chair, isMobileMenuLayout() ? 0.45 : 1.05);
     room.add(chair);
     console.log("Added chair to room");
   }
@@ -562,7 +563,7 @@ function addMissingAssetsToRoom() {
     books.name = "books";
     books.position.set(2, 1.55, -4.0);
     books.scale.set(10.0, 10.0, 10.0);
-    boostSaturationOnGroup(books, 1.45); // Add saturation to decorative books
+    boostSaturationOnGroup(books, isMobileMenuLayout() ? 0.7 : 1.45);
     addGlowEffectToBooks(books);
     room.add(books);
     console.log("Added books to room");
@@ -575,7 +576,7 @@ function addMissingAssetsToRoom() {
     shelfPlant.position.set(1.5, 1.55, -4.35);
     shelfPlant.scale.set(1, 1, 1);
     shelfPlant.rotation.y = -Math.PI / 12;
-    boostSaturationOnGroup(shelfPlant, 1.4); // Enhanced saturation for plant
+    boostSaturationOnGroup(shelfPlant, isMobileMenuLayout() ? 0.8 : 1.4);
     room.add(shelfPlant);
     console.log("Added shelf plant to room");
   }
@@ -835,7 +836,7 @@ function addMouseControls() {
       targetCameraDistance = Math.max(6.5, targetCameraDistance - zoomSpeed);
     } else {
       // Zoom out
-      targetCameraDistance = Math.min(15, targetCameraDistance + zoomSpeed);
+      targetCameraDistance = Math.min(isMobileMenuLayout() ? 17.5 : 15, targetCameraDistance + zoomSpeed);
     }
   });
 
@@ -850,7 +851,7 @@ function addMouseControls() {
         break;
       case "-":
         // Zoom out
-        targetCameraDistance = Math.min(15, targetCameraDistance + zoomSpeed);
+        targetCameraDistance = Math.min(isMobileMenuLayout() ? 17.5 : 15, targetCameraDistance + zoomSpeed);
         break;
       case "0":
         // Reset zoom
@@ -931,7 +932,7 @@ function addMouseControls() {
             const scale = currentDistance / initialDistance;
             targetCameraDistance = Math.max(
               6.5,
-              Math.min(15, initialCameraDistance / scale)
+              Math.min(isMobileMenuLayout() ? 17.5 : 15, initialCameraDistance / scale)
             );
           }
         }
@@ -2558,6 +2559,7 @@ function animate() {
 // Handle window resize
 function onWindowResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = isMobileMenuLayout() ? 82 : 75;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 

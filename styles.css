@@ -4778,3 +4778,93 @@ iframe[src*="spotify"] {
     min-height: 44px;
   }
 }
+
+/* Mobile polish pass: one mature cream / walnut / deep-green system.
+   Top bars share one height and border, the sheet is quieter, and
+   nothing floats, gradients lavender, or glows pink on phones. */
+@media (max-width: 768px) {
+  body {
+    background: #f2ead9;
+  }
+  .loading-screen { background: #f2ead9; }
+  .loading-spinner { border-color: #d9c7a7; border-top-color: #33513f; }
+  .loading-text, .progress-text { color: #5a4030; }
+  .progress-fill { background: #33513f; }
+
+  .music-player {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 10px;
+    width: 172px;
+    min-width: 0;
+    max-width: 46vw;
+    background: rgba(255, 250, 240, 0.96);
+    border: 1px solid rgba(90, 64, 48, 0.35);
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(46, 32, 25, 0.14);
+  }
+  .music-header {
+    height: 52px;
+    padding: 0 8px 0 14px;
+    background: transparent;
+    border-radius: 14px;
+    gap: 2px;
+  }
+  .music-icon { color: #33513f; font-size: 17px; margin-right: 6px; }
+  .music-title { color: #2e2019; font-size: 13px; white-space: nowrap; }
+  .music-toggle {
+    width: 34px; height: 34px; flex: none;
+    background: #efe6d4; color: #33513f; font-size: 13px;
+    border: 1px solid rgba(90, 64, 48, 0.25);
+  }
+  .music-toggle:hover { background: #e7dcc6; transform: none; }
+  /* Mute model textures (bedding, chair) toward the cream/walnut/green palette */
+  #room-canvas { filter: saturate(0.68) sepia(0.1); }
+
+  .contact-card {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: 10px;
+    height: 54px;
+    padding: 6px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    background: rgba(255, 250, 240, 0.96);
+    border: 1px solid rgba(90, 64, 48, 0.35);
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(46, 32, 25, 0.14);
+  }
+  .contact-card:hover { transform: none; border-color: rgba(90, 64, 48, 0.35); }
+  .contact-card .contact-icon {
+    width: 40px; height: 40px; min-width: 40px; min-height: 40px;
+    background: #efe6d4;
+    color: #5a4030;
+    border: 1px solid rgba(90, 64, 48, 0.25);
+    border-radius: 10px;
+    font-size: 16px;
+    box-shadow: none;
+    animation: none;
+  }
+  .contact-card .contact-icon:hover {
+    background: #33513f; color: #fffaf0; transform: none; box-shadow: none;
+  }
+
+  .mobile-menu {
+    left: 12px; right: 12px;
+    padding: 8px 12px 12px;
+    background: rgba(255, 250, 240, 0.97);
+    border: 1px solid rgba(90, 64, 48, 0.35);
+    border-radius: 18px;
+    box-shadow: 0 6px 24px rgba(46, 32, 25, 0.16);
+  }
+  .mobile-menu::before { background: #d9c7a7; margin-bottom: 6px; }
+  .mobile-menu-title { font-size: 17px; color: #2e2019; margin-bottom: 9px; }
+  .mobile-menu-grid { gap: 8px; }
+  .mobile-menu-btn {
+    min-height: 46px;
+    border: 1px solid rgba(90, 64, 48, 0.28);
+    border-radius: 11px;
+    background: #efe6d4;
+    color: #33513f;
+    font-size: 14.5px;
+  }
+  .mobile-menu-btn:active { background: #33513f; color: #fffaf0; }
+}
