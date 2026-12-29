@@ -55,6 +55,28 @@ let mobile3DMenu = null;
 let isMobile3DMenuActive = false;
 let mobileMenuButtons = [];
 let mobileMenuGroup = null;
+let mirroredMenuGroup = null;
+const coarsePointerQuery =
+  typeof window !== "undefined" && window.matchMedia
+    ? window.matchMedia("(hover: none) and (pointer: coarse)")
+    : null;
+
+// Small screens (and touch tablets) use the HTML bottom-sheet menu
+// instead of the 3D side titles, which clip / overlap the room there.
+// Must match the .mobile-menu media query in styles.css.
+function isMobileMenuLayout() {
+  return (
+    window.innerWidth <= 768 ||
+    (window.innerWidth <= 1024 && coarsePointerQuery && coarsePointerQuery.matches)
+  );
+}
+
+function update3DMenuVisibility() {
+  const show = !isMobileMenuLayout();
+  if (mobileMenuGroup) mobileMenuGroup.visible = show;
+  if (mirroredMenuGroup) mirroredMenuGroup.visible = show;
+  return show;
+}
 
 // Global saturation boost factor for all materials (1.0 = no change)
 const SATURATION_BOOST = 1.8; // Stronger saturation boost
@@ -155,8 +177,10 @@ function init3D() {
   cameraAngleY = 0.1; // Camera physically moved more to the right
   targetCameraAngleX = 0.4;
   targetCameraAngleY = 0.4; // But angled more to the left
-  cameraDistance = 13; // Distance to show entire room with reflection
-  targetCameraDistance = 13;
+  // Narrow screens crop the room at the desktop distance; pull back
+  // a little there (15 is the existing zoom-out limit).
+  cameraDistance = isMobileMenuLayout() ? 15 : 13;
+  targetCameraDistance = cameraDistance;
 
   updateCameraPosition();
 
@@ -237,7 +261,9 @@ function updateCameraPosition() {
   const z = cameraDistance * Math.cos(cameraAngleY) * Math.cos(cameraAngleX);
 
   camera.position.set(x, y, z);
-  camera.lookAt(0, 0, 0); // Always look at the center of the room
+  // On mobile, aim slightly below the room so it sits higher in the
+  // frame and clears the HTML bottom-sheet menu.
+  camera.lookAt(0, isMobileMenuLayout() ? -0.9 : 0, 0);
 }
 
 // Initialize asset loaders
@@ -1026,9 +1052,6 @@ function createMobile3DMenu() {
 
   mobileMenuButtons = [];
 
-  // Menu is always visible in the room (both mobile and desktop)
-  mobileMenuGroup.visible = true;
-
   scene.add(mobileMenuGroup);
 
   // Create HTML text overlays for the menu
@@ -1036,6 +1059,9 @@ function createMobile3DMenu() {
 
   // Create reflection of the menu
   createMenuReflection();
+
+  // 3D side titles only where they fit; mobile uses the HTML menu.
+  update3DMenuVisibility();
 
   console.log("3D Mobile menu created successfully!");
 }
@@ -1213,8 +1239,12 @@ function createMenuTextOverlays(menuItems) {
 function createMenuReflection() {
   if (!mobileMenuGroup) return;
 
+  if (mirroredMenuGroup) {
+    scene.remove(mirroredMenuGroup);
+  }
+
   // Clone the entire menu group
-  const mirroredMenuGroup = mobileMenuGroup.clone();
+  mirroredMenuGroup = mobileMenuGroup.clone();
 
   // Flip the mirrored menu vertically around the floor plane (y = -2.25)
   mirroredMenuGroup.scale.y = -1;
@@ -1236,7 +1266,8 @@ function toggleMobile3DMenu() {
   if (!mobileMenuGroup) return;
 
   isMobile3DMenuActive = !isMobile3DMenuActive;
-  mobileMenuGroup.visible = isMobile3DMenuActive;
+  mobileMenuGroup.visible = isMobile3DMenuActive && !isMobileMenuLayout();
+  if (mirroredMenuGroup) mirroredMenuGroup.visible = mobileMenuGroup.visible;
 
   // Always hide the regular modal
   const regularModal = document.getElementById("navigation-modal");
@@ -2494,10 +2525,7 @@ function animate() {
   // Animate sunlight beams
   animateSunlightBeams();
 
-  // Ensure 3D menu stays visible
-  if (mobileMenuGroup) {
-    mobileMenuGroup.visible = true;
-  }
+  update3DMenuVisibility();
 
   // Smooth menu hover scale (instant 1 <-> 1.1 swaps read as glitching
   // when moving between neighbouring text items)
@@ -2542,11 +2570,11 @@ function onWindowResize() {
   const modal = document.getElementById("navigation-modal");
   const mobileToggle = document.getElementById("mobile-menu-toggle");
 
-  // Always use 3D menu mode
   if (modal) modal.style.display = "none"; // Always hide regular modal
   if (!mobileMenuGroup) {
     createMobile3DMenu();
   }
+  update3DMenuVisibility();
 }
 
 // Modal functionality
@@ -2556,8 +2584,15 @@ function initModal() {
   const contentSections = document.querySelectorAll(".content-section");
   const closeBtn = document.getElementById("close-modal");
 
-  // Always create 3D menu
+  // Always create 3D menu (hidden on mobile by update3DMenuVisibility)
   createMobile3DMenu();
+
+  // HTML mobile menu buttons trigger the same sections as the 3D titles
+  document.querySelectorAll(".mobile-menu-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      showContentSection(btn.dataset.section);
+    });
+  });
   // Don't add toggle button since menu is always visible
 
   // Add hover functionality to hide/show glow
@@ -2693,7 +2728,8 @@ function initModal() {
       if (
         modalContent &&
         !modalContent.contains(e.target) &&
-        !e.target.closest(".nav-link")
+        !e.target.closest(".nav-link") &&
+        !e.target.closest(".mobile-menu")
       ) {
         hideAllContentSections();
       }
@@ -2711,10 +2747,7 @@ function showContentSection(sectionId) {
   // Prevent scrolling when modal opens
   preventBodyScroll();
 
-  // Ensure 3D menu stays visible
-  if (mobileMenuGroup) {
-    mobileMenuGroup.visible = true;
-  }
+  update3DMenuVisibility();
 
   // Small delay to ensure smooth transition
   setTimeout(() => {
@@ -2731,10 +2764,7 @@ function showContentSection(sectionId) {
       }
     }
 
-    // Ensure 3D menu is still visible after content section loads
-    if (mobileMenuGroup) {
-      mobileMenuGroup.visible = true;
-    }
+    update3DMenuVisibility();
   }, 50);
 }
 
