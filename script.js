@@ -2579,6 +2579,75 @@ function onWindowResize() {
   update3DMenuVisibility();
 }
 
+// Mobile bottom sheet: the handle is a real control. Tap toggles it,
+// dragging up expands, dragging down collapses, and the sheet follows
+// the finger so the pull feels connected. Starts expanded.
+function setupMobileMenuSheet() {
+  const menu = document.querySelector(".mobile-menu");
+  const handle = document.querySelector(".mobile-menu-handle");
+  if (!menu || !handle || handle.dataset.sheetReady) return;
+  handle.dataset.sheetReady = "1";
+
+  const setCollapsed = (collapsed) => {
+    menu.classList.toggle("is-collapsed", collapsed);
+    handle.setAttribute("aria-expanded", String(!collapsed));
+    handle.setAttribute("aria-label", collapsed ? "Expand menu" : "Collapse menu");
+  };
+
+  let startY = null;
+  let dy = 0;
+  let suppressClick = false;
+
+  handle.addEventListener("pointerdown", (e) => {
+    startY = e.clientY;
+    dy = 0;
+    menu.classList.add("is-dragging");
+    try {
+      handle.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* capture is best-effort */
+    }
+  });
+
+  handle.addEventListener("pointermove", (e) => {
+    if (startY === null) return;
+    dy = e.clientY - startY;
+    // Follow the finger, clamped so it never flies off screen.
+    const clamped = Math.max(-90, Math.min(140, dy));
+    menu.style.transform = `translateY(${clamped}px)`;
+  });
+
+  const endDrag = () => {
+    if (startY === null) return;
+    menu.classList.remove("is-dragging");
+    // Snap straight back to the anchored position; animating the
+    // transform while the grid appears leaves the sheet floating.
+    menu.style.transition = "none";
+    menu.style.transform = "";
+    void menu.offsetHeight;
+    menu.style.transition = "";
+    if (dy <= -36) {
+      setCollapsed(false);
+      suppressClick = true;
+    } else if (dy >= 36) {
+      setCollapsed(true);
+      suppressClick = true;
+    }
+    startY = null;
+    dy = 0;
+  };
+  handle.addEventListener("pointerup", endDrag);
+  handle.addEventListener("pointercancel", endDrag);
+
+  handle.addEventListener("click", () => {
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
+    setCollapsed(!menu.classList.contains("is-collapsed"));
+  });
+}
+
 // Modal functionality
 function initModal() {
   const modal = document.getElementById("navigation-modal");
@@ -2595,7 +2664,7 @@ function initModal() {
       showContentSection(btn.dataset.section);
     });
   });
-  // Don't add toggle button since menu is always visible
+  setupMobileMenuSheet();
 
   // Add hover functionality to hide/show glow
   if (modal) {

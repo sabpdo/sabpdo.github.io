@@ -4657,7 +4657,7 @@ iframe[src*="spotify"] {
     position: fixed;
     left: 10px;
     right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     max-width: 560px;
     margin-inline: auto;
     z-index: 1500;
@@ -4668,16 +4668,71 @@ iframe[src*="spotify"] {
     box-shadow: 0 10px 30px rgba(46, 32, 25, 0.22);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.25s ease;
+    will-change: transform;
   }
 
-  .mobile-menu::before {
-    content: "";
+  .mobile-menu.is-dragging {
+    transition: none;
+  }
+
+  /* Real handle: a full-width 52px touch target. Tap toggles,
+     drag up expands, drag down collapses (see script.js). */
+  .mobile-menu-handle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    min-height: 52px;
+    margin: -4px 0 2px;
+    padding: 6px 8px 4px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+  }
+
+  .mobile-menu-handle:active {
+    cursor: grabbing;
+    background: rgba(217, 199, 167, 0.35);
+  }
+
+  .mobile-menu-handle:focus-visible {
+    outline: 3px solid #33513f;
+    outline-offset: 2px;
+  }
+
+  .mobile-menu-bar {
     display: block;
-    width: 38px;
-    height: 4px;
-    margin: 0 auto 4px;
+    width: 56px;
+    height: 6px;
     border-radius: 999px;
-    background: #d9c7a7;
+    background: #5a4030;
+  }
+
+  .mobile-menu-chevron {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border-right: 2.5px solid #33513f;
+    border-bottom: 2.5px solid #33513f;
+    transform: translateY(-70%) rotate(45deg);
+    transition: transform 0.25s ease;
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-chevron {
+    transform: translateY(-30%) rotate(225deg);
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-grid {
+    display: none;
   }
 
   .mobile-menu-title {
@@ -4688,7 +4743,7 @@ iframe[src*="spotify"] {
     letter-spacing: 0.02em;
     text-align: center;
     color: #2e2019;
-    margin-bottom: 7px;
+    margin-bottom: 0;
   }
 
   .mobile-menu-grid {
@@ -4738,8 +4793,7 @@ iframe[src*="spotify"] {
     padding: 8px 10px;
   }
 
-  .mobile-menu::before,
-  .mobile-menu-title {
+  .mobile-menu-handle {
     display: none;
   }
 
@@ -4855,8 +4909,7 @@ iframe[src*="spotify"] {
     border-radius: 18px;
     box-shadow: 0 6px 24px rgba(46, 32, 25, 0.16);
   }
-  .mobile-menu::before { background: #d9c7a7; margin-bottom: 6px; }
-  .mobile-menu-title { font-size: 17px; color: #2e2019; margin-bottom: 9px; }
+  .mobile-menu-title { font-size: 17px; color: #2e2019; margin-bottom: 0; }
   .mobile-menu-grid { gap: 8px; }
   .mobile-menu-btn {
     min-height: 46px;

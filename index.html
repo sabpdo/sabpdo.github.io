@@ -221,8 +221,18 @@
     <!-- Mobile menu: real HTML buttons (the 3D side titles are hidden
          on small / touch screens, where they clip and overlap the room) -->
     <nav class="mobile-menu" aria-label="Site sections">
-      <div class="mobile-menu-title">sabrina do</div>
-      <div class="mobile-menu-grid">
+      <button
+        type="button"
+        class="mobile-menu-handle"
+        aria-expanded="true"
+        aria-controls="mobile-menu-grid"
+        aria-label="Collapse menu"
+      >
+        <span class="mobile-menu-bar" aria-hidden="true"></span>
+        <span class="mobile-menu-title">sabrina do</span>
+        <span class="mobile-menu-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="mobile-menu-grid" id="mobile-menu-grid">
         <button type="button" class="mobile-menu-btn" data-section="about">about me</button>
         <button type="button" class="mobile-menu-btn" data-section="projects">projects</button>
         <button type="button" class="mobile-menu-btn" data-section="experience">work experience</button>
