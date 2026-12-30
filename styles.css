@@ -4755,6 +4755,42 @@ iframe[src*="spotify"] {
     display: none;
   }
 
+  /* Collapsed, the sheet is only a reopen button, so make it read as
+     one: solid deep-green pill (cream-on-cream blended into the page
+     background), cream "open menu" label, bigger chevron, 56px tall
+     full-width tap target. Always visible above the room. */
+  .mobile-menu.is-collapsed {
+    background: #33513f;
+    border: 2px solid #22382b;
+    box-shadow: 0 8px 28px rgba(34, 56, 43, 0.45);
+    padding: 6px 12px;
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-handle {
+    min-height: 56px;
+    margin: 0;
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-handle:active {
+    background: rgba(255, 250, 240, 0.18);
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-bar {
+    width: 64px;
+    background: #fffaf0;
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-title {
+    color: #fffaf0;
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-chevron {
+    width: 12px;
+    height: 12px;
+    border-right: 3px solid #fffaf0;
+    border-bottom: 3px solid #fffaf0;
+  }
+
   .mobile-menu-title {
     font-family: "Fredoka", sans-serif;
     font-size: 18px;
@@ -4819,6 +4855,10 @@ iframe[src*="spotify"] {
 
   .mobile-menu-grid {
     grid-template-columns: repeat(5, 1fr);
+  }
+
+  .mobile-menu.is-collapsed .mobile-menu-grid {
+    display: grid;
   }
 
   .mobile-menu-btn {

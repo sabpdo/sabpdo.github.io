@@ -2645,19 +2645,29 @@ function setupMobileMenuSheet() {
   if (!menu || !handle || handle.dataset.sheetReady) return;
   handle.dataset.sheetReady = "1";
 
+  const title = handle.querySelector(".mobile-menu-title");
   const setCollapsed = (collapsed) => {
     menu.classList.toggle("is-collapsed", collapsed);
     handle.setAttribute("aria-expanded", String(!collapsed));
     handle.setAttribute("aria-label", collapsed ? "Expand menu" : "Collapse menu");
+    // Collapsed, the sheet is just a reopen button: label it as one
+    // instead of leaving only the site name on a cream pill.
+    if (title) title.textContent = collapsed ? "open menu" : "sabrina do";
   };
 
   let startY = null;
   let dy = 0;
-  let suppressClick = false;
+  // A drag that toggles the sheet also fires a click on some browsers,
+  // which must not toggle it straight back. Suppress only that click:
+  // a timestamp (not a sticky boolean) plus clearing on the next
+  // pointerdown, so if no click follows the drag (common after a
+  // touch drag / pointercancel) the next reopen tap is not swallowed.
+  let suppressClickUntil = 0;
 
   handle.addEventListener("pointerdown", (e) => {
     startY = e.clientY;
     dy = 0;
+    suppressClickUntil = 0;
     menu.classList.add("is-dragging");
     try {
       handle.setPointerCapture(e.pointerId);
@@ -2685,10 +2695,10 @@ function setupMobileMenuSheet() {
     menu.style.transition = "";
     if (dy <= -36) {
       setCollapsed(false);
-      suppressClick = true;
+      suppressClickUntil = Date.now() + 400;
     } else if (dy >= 36) {
       setCollapsed(true);
-      suppressClick = true;
+      suppressClickUntil = Date.now() + 400;
     }
     startY = null;
     dy = 0;
@@ -2697,8 +2707,8 @@ function setupMobileMenuSheet() {
   handle.addEventListener("pointercancel", endDrag);
 
   handle.addEventListener("click", () => {
-    if (suppressClick) {
-      suppressClick = false;
+    if (Date.now() < suppressClickUntil) {
+      suppressClickUntil = 0;
       return;
     }
     setCollapsed(!menu.classList.contains("is-collapsed"));
